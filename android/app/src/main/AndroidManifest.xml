@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Map tiles. The debug and profile manifests grant it for development
+         only, so a release build without it here draws blank maps. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Property Management App"
         android:name="${applicationName}"

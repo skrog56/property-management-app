@@ -316,10 +316,11 @@ Two routes, and they differ more than they look:
   Gatekeeper on any machine that did not build them.
 - **Mac App Store** — a separate provisioning profile and full review.
 
-One thing already relevant: `macos/Runner/Release.entitlements` enables the app
-sandbox but **not** `com.apple.security.network.client`. The pilot needs no
-network, so this is currently correct — but the first release build that talks
-to a server will fail silently until that entitlement is added.
+Both entitlements files enable the app sandbox, so the app may do only what they
+list: `com.apple.security.network.client` for the map's tiles, and
+`files.user-selected.read-write` for saving an export. A sandboxed build missing
+one fails silently rather than loudly: without the first, the map draws without
+its tiles.
 
 ### Windows
 
