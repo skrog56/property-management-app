@@ -127,15 +127,14 @@ class _MapPageState extends State<MapPage> {
   }
 
   /// Around what is chosen: a paddock's own boundary, or its property's while
-  /// it has none; a property's; or everything.
-  LatLngBounds? _focus(FarmMap map) =>
-      switch (_chosen) {
-        PaddockItem(:final id) =>
-          map.paddock(id)?.extent ?? map.paddock(id)?.property.extent,
-        PropertyItem(:final id) => map.property(id)?.extent,
-        null => null,
-      } ??
-      map.extent;
+  /// it has none; a property's; or everything. Null for something with
+  /// nothing drawn to go to, which leaves the camera where it is.
+  LatLngBounds? _focus(FarmMap map) => switch (_chosen) {
+    PaddockItem(:final id) =>
+      map.paddock(id)?.extent ?? map.paddock(id)?.property.extent,
+    PropertyItem(:final id) => map.property(id)?.extent,
+    null => map.extent,
+  };
 
   CameraFit _fit(LatLngBounds? bounds) => CameraFit.bounds(
     bounds: bounds ?? _australia,
@@ -151,7 +150,9 @@ class _MapPageState extends State<MapPage> {
 
   void _fitChosen() {
     if (!mounted || !_ready) return;
-    if (_latest case final map?) _camera.fitCamera(_fit(_focus(map)));
+    if (_latest case final map?) {
+      if (_focus(map) case final bounds?) _camera.fitCamera(_fit(bounds));
+    }
   }
 
   void _fitEverything() {
@@ -604,7 +605,7 @@ class _MapPageState extends State<MapPage> {
     final flutterMap = FlutterMap(
       mapController: _camera,
       options: MapOptions(
-        initialCameraFit: _fit(_focus(map)),
+        initialCameraFit: _fit(_focus(map) ?? map.extent),
         minZoom: 3,
         maxZoom: 21,
         backgroundColor: palette.background,

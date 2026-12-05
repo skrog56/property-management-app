@@ -47,7 +47,9 @@ same commit — a deliberate act, never a side effect of another change.
   - On a wide window, with nothing chosen, the panel lists every property and
     paddock and says which aren't drawn yet.
   - What is chosen is in the URL, as `/map?paddock=…`, and the bar's trail
-    extends to it.
+    extends to it. Choosing from outside the map, by a link, a crumb or the
+    panel, goes to it if it is drawn, or to its property for a paddock not
+    yet drawn. Anything else leaves the map where it is.
   - A property or paddock that is drawn has *Show on map* on its page.
   - The map needs a connection for its imagery. Areas already seen may still
     show without one.

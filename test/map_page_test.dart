@@ -13,6 +13,7 @@ import 'package:property_management_app/features/map/boundary_draft.dart';
 import 'package:property_management_app/features/map/farm_map.dart';
 import 'package:property_management_app/features/map/map_panel.dart';
 import 'package:property_management_app/features/map/map_tiles.dart';
+import 'package:property_management_app/features/map/paths.dart';
 import 'package:property_management_app/features/properties/paths.dart';
 
 import 'support.dart';
@@ -234,6 +235,43 @@ void main() {
     await settle(tester);
 
     expect(location(router), paddockPath(property, northFlat));
+  });
+
+  testPage('choosing something undrawn leaves the camera where it is', (
+    tester,
+  ) async {
+    // A drawn property across the country, so everything spans Australia.
+    final faraway = await repo.createProperty('Faraway');
+    await repo.setPropertyBoundary(
+      faraway,
+      Boundary(const [
+        LatLng(-31, 116),
+        LatLng(-31, 116.01),
+        LatLng(-30.99, 116),
+      ]),
+    );
+    final bare = await repo.createProperty('Bare Hill');
+    final router = await pumpRouted(
+      tester,
+      repository: repo,
+      location: '/map?paddock=$northFlat',
+      width: 1300,
+    );
+    MapCamera camera() =>
+        MapCamera.of(tester.element(find.byType(PolygonLayer<MapItem>)));
+    final before = camera();
+
+    router.go(mapLocation(propertyId: bare));
+    await settle(tester);
+    expect(find.text('Bare Hill'), findsWidgets);
+    expect(camera().center, before.center);
+    expect(camera().zoom, before.zoom);
+
+    // An undrawn paddock goes to its property, where it will be drawn.
+    router.go(mapLocation(paddockId: houseYards));
+    await settle(tester);
+    expect(camera().center.latitude, closeTo(_south + 0.01, 0.001));
+    expect(camera().center.longitude, closeTo(_west + 0.01, 0.001));
   });
 
   testPage('a drawn paddock offers Show on map, and an undrawn one Draw', (
