@@ -1,11 +1,13 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:property_management_app/app/locale.dart';
 import 'package:property_management_app/app/router.dart';
 import 'package:property_management_app/data/app_database.dart';
 import 'package:property_management_app/data/livestock_repository.dart';
 import 'package:property_management_app/data/repository_scope.dart';
+import 'package:property_management_app/features/map/map_services.dart';
 
 /// Disposing a drift `StreamBuilder` schedules a zero-duration timer, and
 /// `testWidgets` fails a body that ends with one pending. Tearing the tree down
@@ -52,18 +54,23 @@ Future<void> pumpPage(
 
 /// The real shell and routes, starting at [location], for anything that
 /// navigates.
-Future<void> pumpRouted(
+Future<GoRouter> pumpRouted(
   WidgetTester tester, {
   required LivestockRepository repository,
   String location = '/properties',
   double width = 420,
   bool developer = false,
+  MapServices mapServices = MapServices.offline,
 }) async {
   tester.view.devicePixelRatio = 1.0;
   tester.view.physicalSize = Size(width, 900);
   addTearDown(tester.view.reset);
 
-  final router = buildRouter(initialLocation: location, developer: developer);
+  final router = buildRouter(
+    initialLocation: location,
+    developer: developer,
+    mapServices: mapServices,
+  );
   addTearDown(router.dispose);
 
   await tester.pumpWidget(
@@ -78,6 +85,7 @@ Future<void> pumpRouted(
     ),
   );
   await settle(tester);
+  return router;
 }
 
 /// Long enough for a page transition to finish, so the page beneath it is

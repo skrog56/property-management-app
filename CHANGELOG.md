@@ -34,6 +34,23 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Added
 
+- **Map.** A new destination, after Properties, shows every drawn property
+  and paddock over satellite imagery or a street map. Switch between them on
+  the map; the choice is kept.
+  - Each paddock shows its name and head where the map is zoomed in far
+    enough to fit them, and each property its name and head above its north
+    edge.
+  - With a mouse, pointing at a shape shows its head, mobs and area.
+  - A tap chooses a property or paddock and shows its details: beside the map
+    on a wide window, below it on a narrow one. They include a link to its
+    page and *Remove boundary*. A tap off every shape clears the choice.
+  - On a wide window, with nothing chosen, the panel lists every property and
+    paddock and says which aren't drawn yet.
+  - What is chosen is in the URL, as `/map?paddock=…`, and the bar's trail
+    extends to it.
+  - A property or paddock that is drawn has *Show on map* on its page.
+  - The map needs a connection for its imagery. Areas already seen may still
+    show without one.
 - **Export.** Settings has two tabs, *Settings* and *Data*, and *Data*
   saves the farm's records as a PDF report, an Excel workbook, CSV or a JSON
   backup, starting on PDF. *Export* in the bar on Home and Activity opens it.
@@ -246,6 +263,8 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Changed
 
+- **On a phone, Tags is under More**, where Map has taken its place in the
+  bar.
 - **Home's "Last 30 days" follows the setting**, and is titled for it, as
   *Last 6 weeks* or *All time*.
 - **A paddock's Deaths lists only those within the setting**, still at most
@@ -351,6 +370,8 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Fixed
 
+- **The rail scrolls on a short window**, such as a phone on its side, where
+  its destinations overflowed the bottom.
 - **Activity reaches every movement.** It listed only the latest 200, with
   no way further back. *Show older movements* at the foot of the list now
   adds 200 more at a time.

@@ -87,6 +87,9 @@ class AdaptiveScaffold extends StatelessWidget {
                   selectedIndex: selectedIndex,
                   onDestinationSelected: onDestinationSelected,
                   labelType: NavigationRailLabelType.all,
+                  // A landscape phone is wide enough for the rail and too
+                  // short to show every destination.
+                  scrollable: true,
                   destinations: [
                     for (final d in destinations)
                       NavigationRailDestination(

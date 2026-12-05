@@ -8,6 +8,9 @@ import '../features/activity/paths.dart';
 import '../features/developer/dev_mode.dart';
 import '../features/developer/developer_page.dart';
 import '../features/home/home_page.dart';
+import '../features/map/map_page.dart';
+import '../features/map/map_services.dart';
+import '../features/map/paths.dart';
 import '../features/properties/paths.dart';
 import '../features/properties/properties_browser.dart';
 import '../features/settings/settings_page.dart';
@@ -24,7 +27,7 @@ const homePath = '/';
 
 /// Destinations whose browser draws its own bar, extending the trail with
 /// the tiers it shows.
-const _drawOwnBar = {propertiesPath, tagsPath};
+const _drawOwnBar = {propertiesPath, mapPath, tagsPath};
 
 typedef HomeDestination = ({AppDestination destination, GoRoute route});
 
@@ -41,10 +44,19 @@ const _properties = AppDestination(
   selectedIcon: Icons.home_work,
 );
 
+const _map = AppDestination(
+  label: 'Map',
+  icon: Icons.map_outlined,
+  selectedIcon: Icons.map,
+);
+
+// Behind More on a phone, where Map took its place: tags are looked up, and
+// a mob's own tags are reached from its paddock.
 const _tags = AppDestination(
   label: 'Tags',
   icon: Icons.sell_outlined,
   selectedIcon: Icons.sell,
+  secondary: true,
 );
 
 /// A destination as a step in a trail, by the icon it has in the rail.
@@ -57,8 +69,12 @@ List<Crumb> _trailTo(AppDestination destination, String path) => [
   if (path != homePath) _crumb(destination, path),
 ];
 
-List<HomeDestination> homeDestinations({bool developer = devMode}) {
+List<HomeDestination> homeDestinations({
+  bool developer = devMode,
+  MapServices mapServices = const MapServices(),
+}) {
   final propertiesTrail = _trailTo(_properties, propertiesPath);
+  final mapTrail = _trailTo(_map, mapPath);
   final tagsTrail = _trailTo(_tags, tagsPath);
 
   return [
@@ -99,6 +115,18 @@ List<HomeDestination> homeDestinations({bool developer = devMode}) {
             ],
           ),
         ],
+      ),
+    ),
+    (
+      destination: _map,
+      route: GoRoute(
+        path: mapPath,
+        builder: (_, state) => MapPage(
+          trail: mapTrail,
+          propertyId: state.uri.queryParameters['property'],
+          paddockId: state.uri.queryParameters['paddock'],
+          services: mapServices,
+        ),
       ),
     ),
     (
@@ -196,8 +224,12 @@ List<HomeDestination> homeDestinations({bool developer = devMode}) {
 GoRouter buildRouter({
   String initialLocation = homePath,
   bool developer = devMode,
+  MapServices mapServices = const MapServices(),
 }) {
-  final entries = homeDestinations(developer: developer);
+  final entries = homeDestinations(
+    developer: developer,
+    mapServices: mapServices,
+  );
 
   return GoRouter(
     initialLocation: initialLocation,

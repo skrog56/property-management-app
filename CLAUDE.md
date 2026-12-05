@@ -81,6 +81,11 @@ lib/
                       figures and a section for each page, each leading to it
     properties/       Three tiers: properties → paddocks → one paddock's livestock,
                       laid out as list-detail panes by PropertiesBrowser
+    map/              Every drawn property and paddock over satellite or
+                      streets tiles (MapBase, the one place they're defined),
+                      chosen by tap or `?property=` / `?paddock=` on its
+                      URL; MapServices, all it reaches outside the app for,
+                      which tests replace (`MapServices.offline`)
     transfers/        The movement form — one dialog, four kinds — which a
                       mob's Record death and ready-to-sell shortcuts open
                       locked to one job
@@ -311,7 +316,7 @@ reach for them without reopening the decision:
 
 - **`cloud_firestore`** does not support Linux.
 - **`google_maps_flutter`** does not support Linux, macOS or Windows. Use
-  `flutter_map`, which is pure Dart, when the map screen lands.
+  `flutter_map`, which is pure Dart, as the map does.
 - **`share_plus`** cannot share files on Linux. Export saves through
   `file_picker` instead, which needs the macOS
   `files.user-selected.read-write` entitlement.

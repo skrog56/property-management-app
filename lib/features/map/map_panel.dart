@@ -1,0 +1,531 @@
+import 'package:flutter/material.dart';
+
+import '../../data/app_settings.dart';
+import '../../data/repository_scope.dart';
+import '../../shell/form_dialog.dart';
+import '../../shell/tier_route.dart';
+import '../properties/paddock_page.dart';
+import '../properties/paths.dart';
+import '../properties/property_page.dart';
+import '../templates/class_line.dart';
+import 'farm_map.dart';
+
+/// What is chosen on the map, beside it or below it, or with nothing chosen an
+/// index of everything, drawn or not, which is how an undrawn one is reached.
+class MapDetails extends StatelessWidget {
+  const MapDetails({
+    super.key,
+    required this.map,
+    required this.chosen,
+    required this.onChoose,
+    this.dense = false,
+  });
+
+  final FarmMap map;
+  final MapItem? chosen;
+  final ValueChanged<MapItem?> onChoose;
+
+  /// Docked under the map on a narrow window, where it has to stay short.
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = RepositoryScope.of(context).settings;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => switch (chosen) {
+        PaddockItem(:final id) => switch (map.paddock(id)) {
+          final paddock? => _PaddockDetails(
+            paddock: paddock,
+            unit: settings.areaUnit,
+            dense: dense,
+            onChoose: onChoose,
+          ),
+          null => _Gone(onChoose: onChoose),
+        },
+        PropertyItem(:final id) => switch (map.property(id)) {
+          final property? => _PropertyDetails(
+            property: property,
+            unit: settings.areaUnit,
+            dense: dense,
+            onChoose: onChoose,
+          ),
+          null => _Gone(onChoose: onChoose),
+        },
+        null => _Index(map: map, onChoose: onChoose),
+      },
+    );
+  }
+}
+
+/// A head count, its unit included.
+String _head(int head) => '$head head';
+
+String _paddocks(int count) => '$count ${count == 1 ? 'paddock' : 'paddocks'}';
+
+class _PaddockDetails extends StatelessWidget {
+  const _PaddockDetails({
+    required this.paddock,
+    required this.unit,
+    required this.dense,
+    required this.onChoose,
+  });
+
+  final MappedPaddock paddock;
+  final AreaUnit unit;
+  final bool dense;
+  final ValueChanged<MapItem?> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mobs = paddock.summary.mobs;
+    final repository = RepositoryScope.of(context);
+
+    return _Details(
+      icon: Icons.grass,
+      title: paddock.name,
+      subtitle: paddock.property.name,
+      onSubtitle: () => onChoose(paddock.property.item),
+      facts: [_head(paddock.head), unit.format(paddock.row.hectares)],
+      dense: dense,
+      onClose: () => onChoose(null),
+      notDrawn: paddock.shape == null,
+      onRemoveBoundary: paddock.shape == null
+          ? null
+          : () => _removeBoundary(
+              context,
+              name: paddock.name,
+              remove: () => repository.setPaddockBoundary(paddock.id, null),
+            ),
+      open: FilledButton.tonalIcon(
+        onPressed: () => openTier(
+          context,
+          paddockPath(paddock.property.id, paddock.id),
+          preload: preloadPaddock(repository, paddock.id),
+        ),
+        icon: const Icon(Icons.open_in_new),
+        label: const Text('Open paddock'),
+      ),
+      children: [
+        if (mobs.isEmpty)
+          Text(
+            'This paddock is empty.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          )
+        else
+          for (final mob in mobs)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(child: ClassLine(mob.stockClass, maxLines: 1)),
+                  const SizedBox(width: 8),
+                  Text('${mob.head}', style: theme.textTheme.titleSmall),
+                ],
+              ),
+            ),
+      ],
+    );
+  }
+}
+
+class _PropertyDetails extends StatelessWidget {
+  const _PropertyDetails({
+    required this.property,
+    required this.unit,
+    required this.dense,
+    required this.onChoose,
+  });
+
+  final MappedProperty property;
+  final AreaUnit unit;
+  final bool dense;
+  final ValueChanged<MapItem?> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final repository = RepositoryScope.of(context);
+
+    return _Details(
+      icon: Icons.home_work_outlined,
+      title: property.name,
+      subtitle: property.row.pic == null ? null : 'PIC ${property.row.pic}',
+      facts: [
+        _head(property.head),
+        _paddocks(property.paddocks.length),
+        if (property.shape case final shape?) unit.format(shape.hectares),
+      ],
+      dense: dense,
+      onClose: () => onChoose(null),
+      notDrawn: property.shape == null,
+      onRemoveBoundary: property.shape == null
+          ? null
+          : () => _removeBoundary(
+              context,
+              name: property.name,
+              remove: () => repository.setPropertyBoundary(property.id, null),
+            ),
+      open: FilledButton.tonalIcon(
+        onPressed: () => openTier(
+          context,
+          propertyPath(property.id),
+          preload: preloadProperty(repository, property.id),
+        ),
+        icon: const Icon(Icons.open_in_new),
+        label: const Text('Open property'),
+      ),
+      children: [
+        for (final paddock in property.paddocks)
+          _ItemTile(
+            icon: Icons.grass,
+            name: paddock.name,
+            head: paddock.head,
+            drawn: paddock.shape != null,
+            onTap: () => onChoose(paddock.item),
+          ),
+      ],
+    );
+  }
+}
+
+/// The frame both kinds of details share: a heading, its facts, the way to
+/// its page, and what it holds.
+class _Details extends StatelessWidget {
+  const _Details({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.facts,
+    required this.dense,
+    required this.onClose,
+    required this.notDrawn,
+    required this.onRemoveBoundary,
+    required this.open,
+    required this.children,
+    this.onSubtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onSubtitle;
+  final List<String> facts;
+  final bool dense;
+  final VoidCallback onClose;
+  final bool notDrawn;
+  final VoidCallback? onRemoveBoundary;
+  final Widget open;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return ListView(
+      shrinkWrap: dense,
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: colors.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleLarge,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (subtitle case final subtitle?)
+                    InkWell(
+                      onTap: onSubtitle,
+                      child: Text(
+                        subtitle,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: onSubtitle == null
+                              ? colors.onSurfaceVariant
+                              : colors.primary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (onRemoveBoundary != null)
+              PopupMenuButton<VoidCallback>(
+                tooltip: 'More',
+                onSelected: (action) => action(),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: onRemoveBoundary,
+                    child: const Text('Remove boundary'),
+                  ),
+                ],
+              ),
+            if (dense)
+              IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close),
+                onPressed: onClose,
+              ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(0, 8, 8, 0),
+          child: Text(facts.join(' · '), style: theme.textTheme.titleMedium),
+        ),
+        if (notDrawn)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 8, 8, 0),
+            child: Text(
+              'Not on the map yet: its boundary hasn’t been drawn.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(0, 12, 8, 8),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: open,
+          ),
+        ),
+        const Divider(),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Every property and its paddocks, each choosing itself on the map.
+class _Index extends StatelessWidget {
+  const _Index({required this.map, required this.onChoose});
+
+  final FarmMap map;
+  final ValueChanged<MapItem?> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (map.properties.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'No properties yet.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: [
+        for (final property in map.properties) ...[
+          _ItemTile(
+            icon: Icons.home_work_outlined,
+            name: property.name,
+            head: property.head,
+            drawn: property.shape != null,
+            onTap: () => onChoose(property.item),
+            bold: true,
+          ),
+          for (final paddock in property.paddocks)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 24),
+              child: _ItemTile(
+                icon: Icons.grass,
+                name: paddock.name,
+                head: paddock.head,
+                drawn: paddock.shape != null,
+                onTap: () => onChoose(paddock.item),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ItemTile extends StatelessWidget {
+  const _ItemTile({
+    required this.icon,
+    required this.name,
+    required this.head,
+    required this.drawn,
+    required this.onTap,
+    this.bold = false,
+  });
+
+  final IconData icon;
+  final String name;
+  final int head;
+  final bool drawn;
+  final VoidCallback onTap;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListTile(
+      dense: true,
+      leading: Icon(icon),
+      title: Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: bold ? const TextStyle(fontWeight: FontWeight.w600) : null,
+      ),
+      subtitle: drawn ? null : const Text('Not drawn'),
+      trailing: Text(_head(head), style: theme.textTheme.labelLarge),
+      onTap: onTap,
+    );
+  }
+}
+
+/// A link to something since removed.
+class _Gone extends StatelessWidget {
+  const _Gone({required this.onChoose});
+
+  final ValueChanged<MapItem?> onChoose;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    shrinkWrap: true,
+    padding: const EdgeInsets.all(16),
+    children: [
+      const Text('This is no longer here.'),
+      const SizedBox(height: 8),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton(
+          onPressed: () => onChoose(null),
+          child: const Text('Show everything'),
+        ),
+      ),
+    ],
+  );
+}
+
+Future<void> _removeBoundary(
+  BuildContext context, {
+  required String name,
+  required Future<void> Function() remove,
+}) => showFormDialog<void>(
+  context,
+  builder: (context) => FormDialog(
+    title: 'Remove the boundary of $name?',
+    actionLabel: 'Remove',
+    onAction: () async {
+      await remove();
+      if (context.mounted) Navigator.of(context).pop();
+    },
+    children: const [
+      Text('It leaves the map. Its area and its livestock stay as they are.'),
+    ],
+  ),
+);
+
+/// What a shape holds, beside the pointer hovering over it.
+class HoverCard extends StatelessWidget {
+  const HoverCard({super.key, required this.map, required this.item});
+
+  final FarmMap map;
+  final MapItem item;
+
+  static const _mobsShown = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final unit = RepositoryScope.of(context).settings.areaUnit;
+
+    final (title, subtitle, facts, mobs) =
+        switch (item) {
+          PaddockItem(:final id) => switch (map.paddock(id)) {
+            final p? => (
+              p.name,
+              p.property.name,
+              [_head(p.head), unit.format(p.row.hectares)],
+              p.summary.mobs,
+            ),
+            null => null,
+          },
+          PropertyItem(:final id) => switch (map.property(id)) {
+            final p? => (
+              p.name,
+              p.row.pic == null ? null : 'PIC ${p.row.pic}',
+              [
+                _head(p.head),
+                _paddocks(p.paddocks.length),
+                if (p.shape case final shape?) unit.format(shape.hectares),
+              ],
+              const <Never>[],
+            ),
+            null => null,
+          },
+        } ??
+        (null, null, const <String>[], const <Never>[]);
+    if (title == null) return const SizedBox.shrink();
+
+    return Card(
+      elevation: 4,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: theme.textTheme.titleSmall),
+            if (subtitle != null)
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            const SizedBox(height: 4),
+            Text(facts.join(' · '), style: theme.textTheme.bodyMedium),
+            for (final mob in mobs.take(_mobsShown))
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: ClassLine(
+                  mob.stockClass,
+                  text: '${mob.head} ${mob.label}',
+                  iconSize: 16,
+                  style: theme.textTheme.bodySmall,
+                  maxLines: 1,
+                ),
+              ),
+            if (mobs.length > _mobsShown)
+              Text(
+                'and ${mobs.length - _mobsShown} more',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

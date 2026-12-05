@@ -304,7 +304,7 @@ void main() {
 
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        2,
+        3,
       );
       expect(find.text('North Ridge · Riverbend Downs'), findsOneWidget);
       expect(northIntake, findsOneWidget);
@@ -671,9 +671,10 @@ void main() {
       await tester.tap(find.widgetWithText(ActionChip, '999 000000000001'));
       await settle(tester);
 
+      // Tags is behind More.
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
-        3,
+        4,
       );
       expect(findRichText('In North Ridge, Riverbend Downs'), findsOneWidget);
     });

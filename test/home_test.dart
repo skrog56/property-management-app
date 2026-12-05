@@ -459,13 +459,14 @@ void main() {
 
       await tapShown(tester, find.text('Tagged'));
 
-      expect(selected(tester), 3);
+      // Behind More.
+      expect(selected(tester), 4);
       expect(find.text('999 000000000001'), findsOneWidget);
     });
 
     testPage('each section leads to its page', (tester) async {
       await seed();
-      for (final (link, index) in [('Templates', 4), ('Activity', 2)]) {
+      for (final (link, index) in [('Templates', 4), ('Activity', 3)]) {
         await pumpRouted(tester, repository: repo, location: '/');
         await tapShown(tester, find.widgetWithText(TextButton, link));
         expect(selected(tester), index, reason: link);

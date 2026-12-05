@@ -28,6 +28,7 @@ void main() {
       expect(labels(developer: false), [
         'Home',
         'Properties',
+        'Map',
         'Activity',
         'Tags',
         'Templates',
@@ -40,6 +41,7 @@ void main() {
       expect(labels(developer: true), [
         'Home',
         'Properties',
+        'Map',
         'Activity',
         'Tags',
         'Templates',

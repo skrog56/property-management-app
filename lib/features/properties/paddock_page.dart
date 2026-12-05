@@ -10,6 +10,7 @@ import '../../shell/action_button.dart';
 import '../../shell/tier_route.dart';
 import '../activity/activity_page.dart';
 import '../activity/paths.dart';
+import '../map/paths.dart';
 import '../tags/add_tags_dialog.dart';
 import '../tags/paths.dart';
 import '../tags/tag_page.dart';
@@ -172,6 +173,8 @@ class _PaddockDetail extends StatelessWidget {
                               ),
                             ),
                           ),
+                          if (paddock.boundary != null)
+                            _ShowOnMap(mapLocation(paddockId: paddock.id)),
                         ],
                       ),
                     ),
@@ -578,4 +581,26 @@ class _TagChipsState extends State<_TagChips> {
       ],
     );
   }
+}
+
+/// A link from a header card to the map, in the card's own colours.
+class _ShowOnMap extends StatelessWidget {
+  const _ShowOnMap(this.location);
+
+  final String location;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 4),
+    child: TextButton.icon(
+      style: TextButton.styleFrom(
+        foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        visualDensity: VisualDensity.compact,
+      ),
+      onPressed: () => context.go(location),
+      icon: const Icon(Icons.map_outlined),
+      label: const Text('Show on map'),
+    ),
+  );
 }

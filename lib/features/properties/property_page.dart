@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../data/app_database.dart';
 import '../../data/livestock_repository.dart';
@@ -6,6 +7,7 @@ import '../../data/repository_scope.dart';
 import '../../shell/action_button.dart';
 import '../../shell/breakpoints.dart';
 import '../../shell/tier_route.dart';
+import '../map/paths.dart';
 import '../templates/class_line.dart';
 import 'name_dialog.dart';
 import 'paddock_page.dart';
@@ -109,6 +111,9 @@ class _PaddockGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final total = summaries.fold(0, (sum, s) => sum + s.head);
+    final onMap =
+        property.boundary != null ||
+        summaries.any((s) => s.paddock.boundary != null);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -136,6 +141,15 @@ class _PaddockGrid extends StatelessWidget {
                           color: theme.colorScheme.onPrimaryContainer,
                         ),
                       ),
+                trailing: onMap
+                    ? IconButton(
+                        tooltip: 'Show on map',
+                        color: theme.colorScheme.onPrimaryContainer,
+                        onPressed: () =>
+                            context.go(mapLocation(propertyId: property.id)),
+                        icon: const Icon(Icons.map_outlined),
+                      )
+                    : null,
               ),
             ),
             const SizedBox(height: 12),
