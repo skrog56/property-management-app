@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../data/boundary.dart';
+import '../../data/boundary_fit.dart';
 import '../../data/repository_scope.dart';
 import '../../shell/form_dialog.dart';
 import '../../shell/search_picker.dart';
+import 'boundary_editor.dart';
 import 'boundary_import.dart';
 import 'farm_map.dart';
 import 'map_services.dart';
@@ -165,13 +168,58 @@ class _ImportDialogState extends State<ImportDialog> {
   Future<void> _import() async {
     final file = _file!;
     final property = _property!;
+    var boundary = [
+      for (final (i, t) in _targets.indexed)
+        if (t is _ToProperty) file.shapes[i].boundary,
+    ].firstOrNull;
+
+    // Every paddock as it will be drawn, which must lie within the property.
+    final drawn = <String, (String, Boundary)>{
+      for (final paddock in property.paddocks)
+        if (paddock.shape case final shape?) paddock.id: (paddock.name, shape),
+      for (final (i, t) in _targets.indexed)
+        if (t case _ToPaddock(:final id))
+          id: (widget.map.paddock(id)!.name, file.shapes[i].boundary),
+    };
+    final outlines = [
+      ...drawn.values,
+      for (final (i, t) in _targets.indexed)
+        if (t is _ToNew) (file.shapes[i].name, file.shapes[i].boundary),
+    ];
+    if (boundary ?? property.shape case final around?) {
+      final out = [
+        for (final outline in outlines)
+          if (!outline.$2.liesWithin(around)) outline,
+      ];
+      if (out.isNotEmpty) {
+        final widened = around.takingIn([for (final (_, shape) in out) shape]);
+        final names = listed([for (final (name, _) in out) name]);
+        final widen = await showFormDialog<bool>(
+          context,
+          builder: (_) => WidenDialog(
+            title: 'Part of $names is outside ${property.name}',
+            message:
+                'A paddock lies within its property. Widen the property’s '
+                'boundary to take ${out.length == 1 ? 'it' : 'them'} in, or '
+                'go back and choose differently.',
+            widenLabel: 'Widen and import',
+            backLabel: 'Go back',
+            cannot: widened == null
+                ? out.length == 1
+                      ? '$names doesn’t meet ${property.name}’s boundary'
+                      : 'Not all of them meet ${property.name}’s boundary'
+                : null,
+          ),
+        );
+        if (widen != true || widened == null || !mounted) return;
+        boundary = widened;
+      }
+    }
+
     setState(() => _saving = true);
-    await RepositoryScope.of(context).importBoundaries(
+    await RepositoryScope.of(context).setBoundaries(
       property.id,
-      property: [
-        for (final (i, t) in _targets.indexed)
-          if (t is _ToProperty) file.shapes[i].boundary,
-      ].firstOrNull,
+      property: boundary,
       paddocks: {
         for (final (i, t) in _targets.indexed)
           if (t case _ToPaddock(:final id)) id: file.shapes[i].boundary,

@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../data/app_settings.dart';
 import '../../data/boundary.dart';
+import '../../shell/form_dialog.dart';
 import 'boundary_draft.dart';
 import 'map_tiles.dart';
 
@@ -36,6 +37,13 @@ List<Widget> draftLayers(
             borderColor: line,
             borderStrokeWidth: 3,
           ),
+          for (final part in draft.strays.parts)
+            Polygon(
+              points: part,
+              color: colors.error.withValues(alpha: 0.45),
+              borderColor: colors.error,
+              borderStrokeWidth: 2,
+            ),
         ],
       )
     else if (corners.length == 2)
@@ -77,6 +85,49 @@ List<Widget> draftLayers(
 
 LatLng _between(LatLng a, LatLng b) =>
     LatLng((a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2);
+
+/// How near on the screen a corner of a guide draws a corner onto it, and
+/// then an edge.
+const _cornerReach = 18.0, _edgeReach = 14.0;
+
+/// Where a corner put at [at] goes: onto a corner of [guides] within reach,
+/// or else onto an edge, so that a paddock's fence follows its property's.
+LatLng snapToGuides(List<List<LatLng>> guides, LatLng at, MapCamera camera) {
+  final point = camera.latLngToScreenOffset(at);
+  LatLng? nearest;
+  var reach = _cornerReach;
+  for (final ring in guides) {
+    for (final corner in ring) {
+      final distance = (camera.latLngToScreenOffset(corner) - point).distance;
+      if (distance <= reach) (nearest, reach) = (corner, distance);
+    }
+  }
+  if (nearest != null) return nearest;
+
+  reach = _edgeReach;
+  for (final ring in guides) {
+    for (var i = 0; i < ring.length; i++) {
+      final from = ring[i], to = ring[(i + 1) % ring.length];
+      final a = camera.latLngToScreenOffset(from);
+      final along = camera.latLngToScreenOffset(to) - a;
+      final length = along.distanceSquared;
+      if (length == 0) continue;
+      final t =
+          (((point - a).dx * along.dx + (point - a).dy * along.dy) / length)
+              .clamp(0.0, 1.0);
+      final distance = (a + along * t - point).distance;
+      if (distance > reach) continue;
+      // Along the edge as the boundary has it, straight in degrees, so the
+      // corner sits on it exactly.
+      nearest = LatLng(
+        from.latitude + (to.latitude - from.latitude) * t,
+        from.longitude + (to.longitude - from.longitude) * t,
+      );
+      reach = distance;
+    }
+  }
+  return nearest ?? at;
+}
 
 /// A corner, or the middle of an edge, which a tap chooses or splits and a
 /// drag moves.
@@ -145,7 +196,11 @@ class _HandleState extends State<_Handle> {
   LatLng _at(
     ({Offset pointer, Offset handle, MapCamera camera}) start,
     Offset shift,
-  ) => start.camera.screenOffsetToLatLng(start.handle + shift);
+  ) => snapToGuides(
+    _draft.guides,
+    start.camera.screenOffsetToLatLng(start.handle + shift),
+    start.camera,
+  );
 
   void _up(PointerUpEvent event) {
     final start = _start;
@@ -221,6 +276,60 @@ String? draftBlocker(BoundaryDraft draft) => switch (draft.fault) {
   null => null,
 };
 
+/// "A", "A and B", "A, B and C".
+String listed(List<String> names) => switch (names) {
+  [] => '',
+  [final only] => only,
+  [...final rest, final last] => '${rest.join(', ')} and $last',
+};
+
+/// What lies where it shouldn't as [draft] stands: a paddock outside
+/// [within], its property, or the paddocks of [held] outside a property.
+String? strayNote(
+  BoundaryDraft draft, {
+  String? within,
+  List<String> held = const [],
+}) {
+  final strays = draft.strays;
+  if (strays.parts.isEmpty) return null;
+  if (strays.held.isEmpty) {
+    return 'Part of it is outside ${within ?? 'its property'}';
+  }
+  final names = [for (final i in strays.held) held[i]];
+  return 'It leaves out part of ${listed(names)}';
+}
+
+/// Asks to widen a property's boundary to take in what lies outside it, or
+/// to go back and draw it again. Pops true to widen.
+class WidenDialog extends StatelessWidget {
+  const WidenDialog({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.widenLabel,
+    this.cannot,
+    this.backLabel = 'Keep drawing',
+  });
+
+  final String title;
+  final String message;
+  final String widenLabel;
+  final String backLabel;
+
+  /// Why it can't be widened, when it can't.
+  final String? cannot;
+
+  @override
+  Widget build(BuildContext context) => FormDialog(
+    title: title,
+    dismissLabel: backLabel,
+    actionLabel: widenLabel,
+    onAction: () => Navigator.of(context).pop(true),
+    blocker: cannot,
+    children: [Text(message)],
+  );
+}
+
 /// The tools for drawing [draft], with its area as it stands, beside the map
 /// or under it.
 class DrawPanel extends StatelessWidget {
@@ -232,9 +341,16 @@ class DrawPanel extends StatelessWidget {
     required this.onCancel,
     required this.onSave,
     this.hectaresNow,
+    this.within,
+    this.held = const [],
   });
 
   final BoundaryDraft draft;
+
+  /// The property a paddock being drawn lies within, by name, or a
+  /// property's paddocks, in the order of [BoundaryDraft.holds].
+  final String? within;
+  final List<String> held;
 
   /// Whose boundary it is.
   final String name;
@@ -260,6 +376,7 @@ class DrawPanel extends StatelessWidget {
       builder: (context, _) {
         final blocker = draftBlocker(draft);
         final area = unit.format(draft.hectares);
+        final stray = strayNote(draft, within: within, held: held);
 
         // Only what is above the buttons scrolls, so Save stays in reach in a
         // short card under a phone's map.
@@ -288,6 +405,15 @@ class DrawPanel extends StatelessWidget {
                             '(now ${unit.format(now)})',
                       _ => 'Area $area',
                     }, style: theme.textTheme.titleMedium),
+                  ],
+                  if (stray != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      stray,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.error,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 8),
                   Wrap(

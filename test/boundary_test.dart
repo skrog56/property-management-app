@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:property_management_app/data/app_database.dart';
 import 'package:property_management_app/data/boundary.dart';
+import 'package:property_management_app/data/boundary_fit.dart';
 import 'package:property_management_app/data/livestock_repository.dart';
 import 'package:property_management_app/features/developer/dev_data.dart';
 
@@ -186,6 +187,102 @@ void main() {
         final drawn = paddocks.singleWhere((p) => p.name == name);
         expect(drawn.hectares, closeTo(hectares, hectares / 100), reason: name);
       }
+
+      // And each lies within its property.
+      final properties = {for (final p in await repo.properties()) p.id: p};
+      for (final paddock in paddocks.where((p) => p.shape != null)) {
+        expect(
+          paddock.shape!.liesWithin(properties[paddock.propertyId]!.shape!),
+          isTrue,
+          reason: paddock.name,
+        );
+      }
+    });
+  });
+
+  group('Fitting a paddock in its property', () {
+    final property = Boundary(square(-27, 150));
+
+    test('one sharing its edges and corners lies within', () {
+      expect(
+        Boundary(square(-27, 150, side: 0.005)).liesWithin(property),
+        isTrue,
+      );
+      expect(property.liesWithin(property), isTrue);
+    });
+
+    test(
+      'a corner a few centimetres out, as rounding leaves it, is on the edge',
+      () {
+        // 1e-7° of longitude is about a centimetre.
+        final paddock = Boundary(const [
+          LatLng(-27, 150),
+          LatLng(-27, 150.0100001),
+          LatLng(-26.995, 150.0100001),
+          LatLng(-26.995, 150),
+        ]);
+        expect(paddock.liesWithin(property), isTrue);
+      },
+    );
+
+    test('says which part pokes out', () {
+      // A fifth of it, the part east of 150.01, is past the property's edge.
+      final paddock = Boundary(const [
+        LatLng(-26.998, 150.002),
+        LatLng(-26.998, 150.012),
+        LatLng(-26.994, 150.012),
+        LatLng(-26.994, 150.002),
+      ]);
+      final outside = paddock.partsOutside(property);
+
+      expect(outside, hasLength(1));
+      expect(
+        Boundary.areaOf(outside.single),
+        closeTo(Boundary.areaOf(paddock.corners) / 5, 1),
+      );
+      for (final corner in outside.single) {
+        expect(corner.longitude, greaterThan(150.01 - 1e-9));
+      }
+    });
+
+    test('widening the property takes it in, and keeps the rest', () {
+      final paddock = Boundary(const [
+        LatLng(-26.995, 150.005),
+        LatLng(-26.995, 150.02),
+        LatLng(-26.994, 150.005),
+      ]);
+      final widened = property.takingIn([paddock])!;
+
+      expect(paddock.liesWithin(widened), isTrue);
+      expect(property.liesWithin(widened), isTrue);
+      expect(widened.hectares, greaterThan(property.hectares));
+    });
+
+    test('a gap left between them is filled', () {
+      // A C whose arms reach back to the property around an empty bay.
+      final c = Boundary(const [
+        LatLng(-26.999, 150.009),
+        LatLng(-26.999, 150.02),
+        LatLng(-26.991, 150.02),
+        LatLng(-26.991, 150.009),
+        LatLng(-26.992, 150.009),
+        LatLng(-26.992, 150.019),
+        LatLng(-26.998, 150.019),
+        LatLng(-26.998, 150.009),
+      ]);
+      final widened = property.takingIn([c])!;
+
+      final bay = Boundary(const [
+        LatLng(-26.997, 150.011),
+        LatLng(-26.997, 150.018),
+        LatLng(-26.993, 150.018),
+        LatLng(-26.993, 150.011),
+      ]);
+      expect(bay.liesWithin(widened), isTrue);
+    });
+
+    test("one that doesn't meet it can't be taken in", () {
+      expect(property.takingIn([Boundary(square(-27, 150.02))]), isNull);
     });
   });
 }

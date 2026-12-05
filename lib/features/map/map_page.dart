@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../data/boundary_fit.dart';
 import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../shell/breakpoints.dart';
@@ -175,23 +176,36 @@ class _MapPageState extends State<MapPage> {
     null => mapPath,
   };
 
+  /// A property's drawn paddocks, which its boundary must take in, in the
+  /// order its draft holds them.
+  static List<MappedPaddock> _held(MappedProperty? property) => [
+    for (final paddock in property?.paddocks ?? const <MappedPaddock>[])
+      if (paddock.shape != null) paddock,
+  ];
+
   /// Starts drawing what is chosen from its boundary as it stands, once the
-  /// map has loaded.
+  /// map has loaded. A paddock is drawn within its property, and a property
+  /// around its paddocks.
   void _startDraft(FarmMap map) {
     if (!_drawing || _draft != null) return;
-    final (exists, shape) = switch (_chosen) {
-      PaddockItem(:final id) => (
-        map.paddock(id) != null,
-        map.paddock(id)?.shape,
-      ),
-      PropertyItem(:final id) => (
-        map.property(id) != null,
-        map.property(id)?.shape,
-      ),
-      null => (false, null),
-    };
     // A link to something since removed shows it gone, not an empty drawing.
-    if (exists) _draft = BoundaryDraft(shape?.corners ?? const []);
+    _draft = switch (_chosen) {
+      PaddockItem(:final id) => switch (map.paddock(id)) {
+        final paddock? => BoundaryDraft(
+          paddock.shape?.corners ?? const [],
+          within: paddock.property.shape,
+        ),
+        null => null,
+      },
+      PropertyItem(:final id) => switch (map.property(id)) {
+        final property? => BoundaryDraft(
+          property.shape?.corners ?? const [],
+          holds: [for (final paddock in _held(property)) paddock.shape!],
+        ),
+        null => null,
+      },
+      null => null,
+    };
   }
 
   void _dropDraft() {
@@ -221,16 +235,84 @@ class _MapPageState extends State<MapPage> {
     if (await _mayStopDrawing() && mounted) _choose(_chosen);
   }
 
+  /// Saves what is drawn, but a paddock only within its property and a
+  /// property only around its paddocks, or else with the property widened
+  /// to take them in.
   Future<void> _save() async {
-    final boundary = _draft?.boundary;
-    if (boundary == null) return;
-    setState(() => _saving = true);
+    final draft = _draft;
+    final boundary = draft?.boundary;
+    final map = _latest;
+    if (draft == null || boundary == null || map == null) return;
     final repository = _repository!;
-    await switch (_chosen) {
-      PaddockItem(:final id) => repository.setPaddockBoundary(id, boundary),
-      PropertyItem(:final id) => repository.setPropertyBoundary(id, boundary),
-      null => Future<void>.value(),
-    };
+    final strays = draft.strays;
+
+    final Future<void> Function() write;
+    switch (_chosen) {
+      case PaddockItem(:final id):
+        final paddock = map.paddock(id);
+        final property = paddock?.property;
+        final shape = property?.shape;
+        if (property == null || shape == null || strays.parts.isEmpty) {
+          write = () => repository.setPaddockBoundary(id, boundary);
+          break;
+        }
+        final widened = shape.takingIn([boundary]);
+        final widen = await showFormDialog<bool>(
+          context,
+          builder: (_) => WidenDialog(
+            title: 'Part of ${paddock!.name} is outside ${property.name}',
+            message:
+                'A paddock lies within its property. Widen the property’s '
+                'boundary to take it in, or keep drawing to bring the '
+                'paddock inside.',
+            widenLabel: 'Widen property',
+            cannot: widened == null
+                ? 'It doesn’t meet ${property.name}’s boundary'
+                : null,
+          ),
+        );
+        if (widen != true || widened == null) return;
+        write = () => repository.setBoundaries(
+          property.id,
+          property: widened,
+          paddocks: {id: boundary},
+        );
+      case PropertyItem(:final id):
+        if (strays.held.isEmpty) {
+          write = () => repository.setPropertyBoundary(id, boundary);
+          break;
+        }
+        final held = _held(map.property(id));
+        final out = [for (final i in strays.held) held[i]];
+        final names = listed([for (final paddock in out) paddock.name]);
+        final one = out.length == 1;
+        final widened = boundary.takingIn([
+          for (final paddock in out) paddock.shape!,
+        ]);
+        final widen = await showFormDialog<bool>(
+          context,
+          builder: (_) => WidenDialog(
+            title: 'It leaves out part of $names',
+            message:
+                'A property takes in all its paddocks. Widen what you have '
+                'drawn to take ${one ? 'it' : 'them'} in, or keep drawing.',
+            widenLabel: 'Take ${one ? 'it' : 'them'} in',
+            cannot: widened == null
+                ? one
+                      ? '$names doesn’t meet it'
+                      : 'Not all of them meet it'
+                : null,
+          ),
+        );
+        if (widen != true || widened == null) return;
+        write = () => repository.setPropertyBoundary(id, widened);
+      case null:
+        return;
+    }
+
+    if (!mounted) return;
+    setState(() => _saving = true);
+    await write();
     if (mounted) _choose(_chosen);
   }
 
@@ -520,11 +602,14 @@ class _MapPageState extends State<MapPage> {
     final Widget details;
     if (_drawing && draft != null) {
       final paddock = map.paddock(widget.paddockId);
+      final property = map.property(widget.propertyId);
       details = DrawPanel(
         draft: draft,
-        name: paddock?.name ?? map.property(widget.propertyId)?.name ?? '',
+        name: paddock?.name ?? property?.name ?? '',
         unit: _repository!.settings.areaUnit,
         hectaresNow: paddock?.row.hectares,
+        within: paddock?.property.name,
+        held: [for (final k in _held(property)) k.name],
         onCancel: _cancelDrawing,
         onSave: _saving ? null : _save,
       );
@@ -619,7 +704,11 @@ class _MapPageState extends State<MapPage> {
                     ~InteractiveFlag.doubleTapZoom &
                     ~InteractiveFlag.doubleTapDragZoom,
         ),
-        onTap: (_, at) => _drawing ? _draft?.add(at) : _tap(null),
+        onTap: (_, at) {
+          if (!_drawing) return _tap(null);
+          final draft = _draft;
+          draft?.add(snapToGuides(draft.guides, at, _camera.camera));
+        },
         onMapReady: () => _ready = true,
       ),
       children: [

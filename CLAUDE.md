@@ -86,7 +86,9 @@ lib/
                       streets tiles (MapBase, the one place they're defined),
                       chosen by tap or `?property=` / `?paddock=` on its
                       URL, and `&draw=1` while its boundary is drawn
-                      (BoundaryDraft, the corners and their undo);
+                      (BoundaryDraft, the corners and their undo, what
+                      they must lie within or take in, and its guides,
+                      which `snapToGuides` puts a corner onto);
                       PlaceFinder, a search by name through Nominatim,
                       whose policy it keeps (on submit only, one request a
                       second, results kept); MapServices, all it reaches
@@ -307,6 +309,15 @@ GeoJSON Polygon geometry in the `boundary` column of `paddocks` and
 measures it on a sphere. Saving a paddock's boundary sets its `hectares`; a
 property has no area column, so its area is always its boundary's.
 
+**A drawn paddock lies within its drawn property.** Every way a boundary is
+saved (drawing a paddock, drawing a property, importing) checks it with
+`liesWithin` and offers `takingIn`, the property widened, before writing
+(`lib/data/boundary_fit.dart`). Both treat a corner within 5 cm of an edge as
+on it, so a corner snapped there still fits once both are rounded to seven
+places. Write the paddock and the widened property together, through
+`setBoundaries`. Boundaries saved before the rule may break it; nothing
+checks them until they are redrawn.
+
 **Tags turned off hide only the ways in**: the Tags destination, Home's tile,
 an intake's tag field and a mob's *Add tags*. Anything that shows tags already
 recorded, or asks for a mob's tags when its tagged head moves, stays, or the
@@ -335,10 +346,10 @@ and a sync client copying a live SQLite file can corrupt it.
 
 `device_info_plus`, `package_info_plus`, `drift` + `drift_flutter`,
 `path_provider`, `uuid`, `go_router`, `file_picker`, `pdf`, `archive`,
-`flutter_map` + `latlong2`, `url_launcher`, `http`, `geolocator`, `xml`, and
-`flutter_localizations` from the
-SDK, which sets the app in Australian English (`lib/app/locale.dart`) so
-Flutter's own widgets read and write dates dd/mm/yyyy, as the app does. A test
+`flutter_map` + `latlong2`, `url_launcher`, `http`, `geolocator`, `xml`,
+`polybool`, and `flutter_localizations` from the SDK, which sets the app in
+Australian English (`lib/app/locale.dart`) so Flutter's own widgets read and
+write dates dd/mm/yyyy, as the app does. A test
 that opens a date picker needs the same locale, which `pumpPage` and
 `pumpRouted` pass. Before adding any dependency, verify on pub.dev that it
 supports all six targets — a plugin that misses one silently removes a target
@@ -362,6 +373,11 @@ written by hand in `export_formats.dart` and zipped with `archive`.
 GeoClue, which holds `dbus` at 0.7. Left to choose, pub took 14.0.1 to keep
 a newer `dbus`, and the lock showed no Linux package at all: check for
 `geolocator_linux` in `pubspec.lock` after any upgrade.
+
+**`polybool`** is pure Dart but hasn't been published since 2023, and its
+tolerance is a fixed 1e-10 in whatever units it is given. `boundary_fit.dart`
+feeds it a plane scaled so that is 5 cm; keep every use of it there. If it
+ever stops building, that file is the only one to replace.
 
 Animal icons are not a dependency either. Material Icons has no cattle, sheep
 or goats, so `SpeciesIcon` paints IconOven's MIT-licensed stroke icons from

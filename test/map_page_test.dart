@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:property_management_app/data/app_database.dart';
 import 'package:property_management_app/data/boundary.dart';
+import 'package:property_management_app/data/boundary_fit.dart';
 import 'package:property_management_app/data/livestock_repository.dart';
 import 'package:property_management_app/data/tables.dart';
 import 'package:property_management_app/features/map/boundary_draft.dart';
@@ -365,7 +366,7 @@ void main() {
     test(
       'a draft adds after the chosen corner, and undoes a step at a time',
       () {
-        final draft = BoundaryDraft();
+        final draft = BoundaryDraft(const []);
         addTearDown(draft.dispose);
         const a = LatLng(-26, 148), b = LatLng(-26, 148.1);
         const c = LatLng(-26.1, 148.1), d = LatLng(-26.1, 148);
@@ -545,6 +546,154 @@ void main() {
       expect(
         tester.getCenter(find.bySemanticsLabel('Corner 2')),
         offsetMoreOrLessEquals(at(tester, 0, -100), epsilon: 0.01),
+      );
+    });
+
+    testPage("a corner put near the property's edge or corner goes onto it", (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$houseYards&draw=1',
+        width: 1300,
+      );
+      const southWest = LatLng(_south, _west);
+      const west = LatLng(_south + 0.006, _west);
+
+      // Each a few pixels inside the property, which is within reach.
+      await tester.tapAt(onScreen(tester, southWest) + const Offset(8, -8));
+      await drain(tester);
+      await tester.tapAt(onScreen(tester, west) + const Offset(9, 0));
+      await drain(tester);
+      await tapMap(tester, 40, 40);
+
+      expect(
+        tester.getCenter(find.bySemanticsLabel('Corner 1')),
+        offsetMoreOrLessEquals(onScreen(tester, southWest), epsilon: 0.01),
+      );
+      expect(
+        tester.getCenter(find.bySemanticsLabel('Corner 2')).dx,
+        moreOrLessEquals(onScreen(tester, west).dx, epsilon: 0.01),
+      );
+      expect(find.textContaining('outside'), findsNothing);
+
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      final corners = (await yards()).shape!.corners;
+      expect(corners, contains(southWest));
+      expect(corners.where((c) => c.longitude == _west), hasLength(2));
+    });
+
+    testPage('a paddock past its property asks to widen it, or keep drawing', (
+      tester,
+    ) async {
+      final router = await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$houseYards&draw=1',
+        width: 1300,
+      );
+      // A triangle whose point is past the property's east edge.
+      for (final corner in const [
+        LatLng(_south + 0.004, _west + 0.015),
+        LatLng(_south + 0.008, _west + 0.015),
+        LatLng(_south + 0.006, _west + 0.0215),
+      ]) {
+        await tester.tapAt(onScreen(tester, corner));
+        await drain(tester);
+      }
+      expect(
+        find.text('Part of it is outside Riverbend Downs'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      expect(
+        find.text('Part of House Yards is outside Riverbend Downs'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Keep drawing'));
+      await settle(tester);
+      expect((await yards()).boundary, isNull);
+      expect(find.text('Boundary of House Yards'), findsOneWidget);
+
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      await tester.tap(find.text('Widen property'));
+      await settle(tester);
+
+      final paddock = (await yards()).shape!;
+      final widened = (await repo.properties()).single.shape!;
+      expect(paddock.liesWithin(widened), isTrue);
+      expect(_rectangle(0, 0, 0.02, 0.02).liesWithin(widened), isTrue);
+      expect(location(router), '/map?paddock=$houseYards');
+    });
+
+    testPage("a paddock apart from its property can't widen it", (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$houseYards&draw=1',
+        width: 1300,
+      );
+      await tester.tap(find.byTooltip('Zoom out'));
+      await drain(tester);
+      for (final corner in const [
+        LatLng(_south + 0.004, _west + 0.025),
+        LatLng(_south + 0.008, _west + 0.025),
+        LatLng(_south + 0.006, _west + 0.03),
+      ]) {
+        await tester.tapAt(onScreen(tester, corner));
+        await drain(tester);
+      }
+
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      expect(
+        find.text('It doesn’t meet Riverbend Downs’s boundary'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Widen property'),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+
+    testPage('a property drawn short of a paddock takes it in when asked', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?property=$property&draw=1',
+        width: 1300,
+      );
+      // The north-east corner, pulled in across North Flat.
+      await tester.drag(
+        find.bySemanticsLabel('Corner 3'),
+        const Offset(-100, 100),
+      );
+      await drain(tester);
+      expect(find.text('It leaves out part of North Flat'), findsOneWidget);
+
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      await tester.tap(find.text('Take it in'));
+      await settle(tester);
+
+      final saved = (await repo.properties()).single.shape!;
+      expect(
+        _rectangle(0.01, 0, 0.01, 0.02).liesWithin(saved),
+        isTrue,
+        reason: 'North Flat',
       );
     });
 

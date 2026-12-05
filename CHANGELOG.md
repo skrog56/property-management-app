@@ -61,6 +61,13 @@ same commit — a deliberate act, never a side effect of another change.
     by a tap and moved by a drag, and a dot between two corners drags out a
     new one. *Undo*, *Delete corner* and *Clear* sit beside the area so far.
   - Saving needs at least three corners and edges that don't cross.
+  - **A paddock lies within its property.** A corner put or dragged near the
+    property's boundary snaps onto its edge or corner, so a shared fence
+    lines up. Any part of a paddock past the boundary shows in red as it is
+    drawn, and saving it asks whether to widen the property to take it in or
+    keep drawing. A property drawn short of its paddocks asks the same, to
+    widen what was drawn around them. A paddock that doesn't meet its
+    property at all can't be taken in.
   - **A paddock's area comes from its boundary**: saving one sets the area,
     and says beforehand what it will be. A property's area is its boundary's.
   - Cancel, back or a crumb asks before discarding what is drawn.
@@ -82,6 +89,8 @@ same commit — a deliberate act, never a side effect of another change.
   - Two shapes can't go to one place, and a file whose coordinates aren't
     degrees is refused with the reason. Shapes that cross themselves are
     left out, and counted.
+  - A paddock in the file that would lie past the property's boundary asks
+    first, to widen the property or go back.
   - Everything chosen is written together, and the map fits the property.
 - **Export.** Settings has two tabs, *Settings* and *Data*, and *Data*
   saves the farm's records as a PDF report, an Excel workbook, CSV or a JSON

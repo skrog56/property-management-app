@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:property_management_app/data/app_database.dart';
 import 'package:property_management_app/data/boundary.dart';
+import 'package:property_management_app/data/boundary_fit.dart';
 import 'package:property_management_app/data/livestock_repository.dart';
 import 'package:property_management_app/features/map/boundary_import.dart';
 import 'package:property_management_app/features/map/map_services.dart';
@@ -312,6 +313,45 @@ void main() {
         (await paddocks()).where((p) => p.boundary != null).map((p) => p.name),
         ['Creek'],
       );
+    });
+
+    testPage('a paddock past the property asks to widen it first', (
+      tester,
+    ) async {
+      final drawn = Boundary(
+        _square(148.6, -26.66, 0.02).map((p) => LatLng(p[1], p[0])),
+      );
+      await repo.setPropertyBoundary(property, drawn);
+      await open(
+        tester,
+        _json(_feature('Dam Paddock', _polygon([_square(148.615, -26.65)]))),
+      );
+      await chooseProperty(tester);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Import'));
+      await settle(tester);
+      expect(
+        find.text('Part of Dam Paddock is outside Riverbend Downs'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Go back'));
+      await settle(tester);
+      expect(
+        (await paddocks()).map((p) => p.name),
+        isNot(contains('Dam Paddock')),
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Import'));
+      await settle(tester);
+      await tester.tap(find.text('Widen and import'));
+      await settle(tester);
+
+      final dam = (await paddocks()).singleWhere(
+        (p) => p.name == 'Dam Paddock',
+      );
+      final widened = (await repo.properties()).single.shape!;
+      expect(dam.shape!.liesWithin(widened), isTrue);
+      expect(drawn.liesWithin(widened), isTrue);
     });
 
     testPage('says what is wrong with a file it cannot read', (tester) async {

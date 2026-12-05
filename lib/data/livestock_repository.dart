@@ -1452,9 +1452,10 @@ class LivestockRepository {
         ),
       );
 
-  /// Boundaries read from a file, for [propertyId] and its paddocks, and
-  /// paddocks new from it, written together or not at all.
-  Future<void> importBoundaries(
+  /// Boundaries for [propertyId] and its paddocks, and paddocks new with
+  /// them, written together or not at all: a paddock and the property widened
+  /// to take it in, or what a file held.
+  Future<void> setBoundaries(
     String propertyId, {
     Boundary? property,
     Map<String, Boundary> paddocks = const {},

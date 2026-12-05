@@ -7,6 +7,94 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-05 — Paddocks within their property
+
+### What prompted it
+
+Trying the map by hand, the user drew a paddock straight across its
+property's boundary, and the app saved it. They asked for that to be
+refused with a warning, offering to widen the property or go back and redraw,
+and for corners to snap to the property's boundary to make that easy. They
+also found that choosing something undrawn sent the camera off to the whole
+country.
+
+### Decided
+
+- **A drawn paddock lies within its drawn property, everywhere a boundary is
+  saved**: drawing a paddock, redrawing its property short of it, and
+  importing. A rule only drawing kept would be broken by the other two.
+  Where neither is drawn there is nothing to check.
+- **The warning comes at Save, as asked, but the cause shows as it is
+  drawn**: the part past the boundary is red on the map and the panel says
+  so. Save stays enabled, since the dialog is how the property gets widened.
+  Anything else that stops a save is still a blocker.
+- **Widening is a polygon union.** The paddock and the property are united,
+  and any gap they enclose between them is filled, since one ring has no
+  holes. A paddock that doesn't meet the property can't be taken in: the
+  result would be two parts. The dialog says so and offers only to go back.
+  Paddock and property are written in one transaction.
+- **Redrawing a property short of its paddocks asks the same**, widening what
+  was drawn instead.
+- **Snapping**: a corner within 18 px of a guide's corner goes onto it, else
+  within 14 px of an edge onto the edge. Measuring on screen keeps the reach
+  the same at any zoom, and zooming in is how to put a corner just inside.
+  The snapped point is placed along the edge in degrees, the straight line
+  the boundary is, so it lies on it exactly. Paddocks snap to their
+  property, and a property to its paddocks. Snapping to neighbouring
+  paddocks wasn't asked for.
+- **`polybool` for the union and difference**, rather than writing them.
+  Clipping two polygons that share edges and corners is exactly the
+  degenerate case hand-written clippers get wrong, and snapping makes it the
+  usual case. It handled a shared edge, a corner 4 mm off, a hole and a
+  disjoint shape in a scratch run before it was added. Its tolerance is a
+  fixed 1e-10 in its input's units, so `boundary_fit.dart` gives it a plane
+  in metres scaled to make that 5 cm. That is more than two seven-place
+  roundings can move a corner, and less than anyone draws by hand.
+- **`importBoundaries` became `setBoundaries`**, since saving a paddock and
+  its widened property writes through it too.
+- **Choosing something undrawn leaves the camera alone.** The focus fell back
+  to everything drawn, or Australia, so with properties far apart the map
+  jumped across the country. An undrawn paddock still goes to its property's
+  boundary, where it will be drawn.
+
+### Dead ends and bugs
+
+- The first render of the dialog came out empty. A dialog is its own route,
+  above the page's repaint boundary, so the capture has to start from the
+  dialog.
+- Signing timed out again when the camera fix was committed, the passphrase
+  having expired from the agent.
+
+### Verification
+
+- `flutter analyze` clean and 452 tests passing. New ones:
+  - the geometry: shared edges, a corner a centimetre out, the part that
+    pokes out and its area, widening, a filled gap, a shape that doesn't
+    meet;
+  - the sample farm's paddocks lying within their properties;
+  - on the map: snapping to a corner and an edge, and the saved corners
+    exactly on the boundary; a paddock past its property, kept drawing then
+    widened; one apart from it, which can't be; a property drawn short of
+    North Flat, which takes it in;
+  - importing a paddock past the property, gone back from, then widened;
+  - the camera staying put for an undrawn property, and going to the
+    property for an undrawn paddock. It fails without the fix, landing in
+    the middle of Australia.
+- The snapping test fails with the reach set to nothing.
+- The red part and both dialogs rendered with real fonts, wide and on a
+  phone.
+- `flutter build web` passes.
+
+### Open
+
+- Paddocks saved before this may lie outside their property, as the
+  user's test paddock does. Nothing flags them until one is redrawn.
+- Paddocks may still overlap each other. Nobody has asked for that to be
+  refused, and snapping to neighbours would be the way to make it easy.
+- No way to turn snapping off but zooming in.
+
+---
+
 ## 2026-12-05 — The map
 
 ### What prompted it

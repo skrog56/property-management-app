@@ -25,7 +25,8 @@ rather than an oversight; see [`JOURNAL.md`](JOURNAL.md).
   map, each showing its head; pointing at one shows its mobs, and a tap its
   details and a link to its page. Boundaries are drawn corner by corner on
   the map or imported from GeoJSON, KML or KMZ, and a paddock's area comes
-  from its boundary. The map finds a town or road by name and shows where
+  from its boundary. A paddock stays within its property, whose edge its
+  corners snap to, or the property is widened to take it in. The map finds a town or road by name and shows where
   the device is.
 - **Movements** — one form records all four kinds of event: intake, a move
   between paddocks, ageing into the next class, and an end state such as

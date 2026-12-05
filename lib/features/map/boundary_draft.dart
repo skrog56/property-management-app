@@ -2,13 +2,26 @@ import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../data/boundary.dart';
+import '../../data/boundary_fit.dart';
 
 /// A boundary being drawn: its corners in order, the one chosen, and every
 /// earlier state to undo back to.
 class BoundaryDraft extends ChangeNotifier {
-  BoundaryDraft([Iterable<LatLng> corners = const []])
+  BoundaryDraft(Iterable<LatLng> corners, {this.within, this.holds = const []})
     : _initial = List.unmodifiable(corners),
       _corners = [...corners];
+
+  /// The property's boundary, which a paddock being drawn must lie within.
+  final Boundary? within;
+
+  /// Its paddocks' boundaries, which a property being drawn must take in.
+  final List<Boundary> holds;
+
+  /// What corners snap to.
+  List<List<LatLng>> get guides => [
+    ?within?.corners,
+    for (final h in holds) h.corners,
+  ];
 
   final List<LatLng> _initial;
   List<LatLng> _corners;
@@ -31,6 +44,35 @@ class BoundaryDraft extends ChangeNotifier {
 
   /// What saving would store, or null while [fault] stops it.
   Boundary? get boundary => fault == null ? Boundary(_corners) : null;
+
+  /// What lies where it shouldn't: the parts of it outside [within], or of
+  /// [holds] outside it, and which of [holds] those are. Nothing while it
+  /// can't be a boundary yet.
+  ({List<List<LatLng>> parts, List<int> held}) get strays =>
+      _strays ??= _findStrays();
+  ({List<List<LatLng>> parts, List<int> held})? _strays;
+
+  ({List<List<LatLng>> parts, List<int> held}) _findStrays() {
+    final drawn = boundary;
+    if (drawn == null) return (parts: const [], held: const []);
+    final parts = [
+      if (within case final property?) ...drawn.partsOutside(property),
+    ];
+    final held = <int>[];
+    for (final (i, paddock) in holds.indexed) {
+      final out = paddock.partsOutside(drawn);
+      if (out.isEmpty) continue;
+      parts.addAll(out);
+      held.add(i);
+    }
+    return (parts: parts, held: held);
+  }
+
+  @override
+  void notifyListeners() {
+    _strays = null;
+    super.notifyListeners();
+  }
 
   void _remember() => _history.add((List.of(_corners), _selected));
 
