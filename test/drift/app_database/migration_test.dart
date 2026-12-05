@@ -11,6 +11,7 @@ import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
+import 'generated/schema_v6.dart' as v6;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -538,6 +539,77 @@ void main() {
           ),
         ]);
         expect(await newDb.select(newDb.settings).get(), isEmpty);
+      },
+    );
+  });
+
+  test('a v5 farm keeps everything, its properties undrawn', () async {
+    const at = '2026-12-05T00:00:00.000Z';
+    const boundary =
+        '{"type":"Polygon","coordinates":[[[148.6,-26.66],[148.61,-26.66],'
+        '[148.61,-26.65],[148.6,-26.66]]]}';
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 5,
+      newVersion: 6,
+      createOld: v5.DatabaseAtV5.new,
+      createNew: v6.DatabaseAtV6.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(
+          oldDb.properties,
+          const v5.PropertiesData(
+            id: 'riverbend',
+            createdAt: at,
+            updatedAt: at,
+            name: 'Riverbend Downs',
+            pic: 'QDEV0001',
+          ),
+        );
+        batch.insert(
+          oldDb.paddocks,
+          const v5.PaddocksData(
+            id: 'north',
+            createdAt: at,
+            updatedAt: at,
+            propertyId: 'riverbend',
+            name: 'North Flat',
+            hectares: 120,
+            boundary: boundary,
+          ),
+        );
+        batch.insert(
+          oldDb.settings,
+          const v5.SettingsData(
+            id: 'areaUnit',
+            createdAt: at,
+            updatedAt: at,
+            value: 'acres',
+          ),
+        );
+      },
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.properties).get(), const [
+          v6.PropertiesData(
+            id: 'riverbend',
+            createdAt: at,
+            updatedAt: at,
+            name: 'Riverbend Downs',
+            pic: 'QDEV0001',
+          ),
+        ]);
+        expect(await newDb.select(newDb.paddocks).get(), const [
+          v6.PaddocksData(
+            id: 'north',
+            createdAt: at,
+            updatedAt: at,
+            propertyId: 'riverbend',
+            name: 'North Flat',
+            hectares: 120,
+            boundary: boundary,
+          ),
+        ]);
+        expect(await newDb.select(newDb.settings).get(), hasLength(1));
       },
     );
   });

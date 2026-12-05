@@ -41,14 +41,21 @@ class Properties extends Table with SyncSafe {
 
   /// Property Identification Code, for if compliance reporting ever lands.
   TextColumn get pic => text().nullable()();
+
+  /// As a paddock's. A property has no area column: its area is always the
+  /// boundary's.
+  TextColumn get boundary => text().nullable()();
 }
 
 class Paddocks extends Table with SyncSafe {
   TextColumn get propertyId => text().references(Properties, #id)();
   TextColumn get name => text()();
+
+  /// Set from the boundary whenever one is saved, and typed otherwise.
   RealColumn get hectares => real().withDefault(const Constant(0))();
 
-  /// GeoJSON polygon, filled in when map drawing lands.
+  /// A GeoJSON Polygon geometry, one outer ring in WGS 84, read and written by
+  /// `Boundary`. Null until drawn.
   TextColumn get boundary => text().nullable()();
 }
 

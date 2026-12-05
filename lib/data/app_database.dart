@@ -24,7 +24,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.defaults() : super(openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -51,6 +51,8 @@ class AppDatabase extends _$AppDatabase {
       from3To4: (m, schema) =>
           m.addColumn(schema.templates, schema.templates.species),
       from4To5: (m, schema) => m.createTable(schema.settings),
+      from5To6: (m, schema) =>
+          m.addColumn(schema.properties, schema.properties.boundary),
     ),
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );

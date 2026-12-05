@@ -69,6 +69,17 @@ class $PropertiesTable extends Properties
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _boundaryMeta = const VerificationMeta(
+    'boundary',
+  );
+  @override
+  late final GeneratedColumn<String> boundary = GeneratedColumn<String>(
+    'boundary',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -77,6 +88,7 @@ class $PropertiesTable extends Properties
     deletedAt,
     name,
     pic,
+    boundary,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -131,6 +143,12 @@ class $PropertiesTable extends Properties
         pic.isAcceptableOrUnknown(data['pic']!, _picMeta),
       );
     }
+    if (data.containsKey('boundary')) {
+      context.handle(
+        _boundaryMeta,
+        boundary.isAcceptableOrUnknown(data['boundary']!, _boundaryMeta),
+      );
+    }
     return context;
   }
 
@@ -164,6 +182,10 @@ class $PropertiesTable extends Properties
         DriftSqlType.string,
         data['${effectivePrefix}pic'],
       ),
+      boundary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}boundary'],
+      ),
     );
   }
 
@@ -182,6 +204,10 @@ class Property extends DataClass implements Insertable<Property> {
 
   /// Property Identification Code, for if compliance reporting ever lands.
   final String? pic;
+
+  /// As a paddock's. A property has no area column: its area is always the
+  /// boundary's.
+  final String? boundary;
   const Property({
     required this.id,
     required this.createdAt,
@@ -189,6 +215,7 @@ class Property extends DataClass implements Insertable<Property> {
     this.deletedAt,
     required this.name,
     this.pic,
+    this.boundary,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -203,6 +230,9 @@ class Property extends DataClass implements Insertable<Property> {
     if (!nullToAbsent || pic != null) {
       map['pic'] = Variable<String>(pic);
     }
+    if (!nullToAbsent || boundary != null) {
+      map['boundary'] = Variable<String>(boundary);
+    }
     return map;
   }
 
@@ -216,6 +246,9 @@ class Property extends DataClass implements Insertable<Property> {
           : Value(deletedAt),
       name: Value(name),
       pic: pic == null && nullToAbsent ? const Value.absent() : Value(pic),
+      boundary: boundary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(boundary),
     );
   }
 
@@ -231,6 +264,7 @@ class Property extends DataClass implements Insertable<Property> {
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       name: serializer.fromJson<String>(json['name']),
       pic: serializer.fromJson<String?>(json['pic']),
+      boundary: serializer.fromJson<String?>(json['boundary']),
     );
   }
   @override
@@ -243,6 +277,7 @@ class Property extends DataClass implements Insertable<Property> {
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'name': serializer.toJson<String>(name),
       'pic': serializer.toJson<String?>(pic),
+      'boundary': serializer.toJson<String?>(boundary),
     };
   }
 
@@ -253,6 +288,7 @@ class Property extends DataClass implements Insertable<Property> {
     Value<DateTime?> deletedAt = const Value.absent(),
     String? name,
     Value<String?> pic = const Value.absent(),
+    Value<String?> boundary = const Value.absent(),
   }) => Property(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -260,6 +296,7 @@ class Property extends DataClass implements Insertable<Property> {
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     name: name ?? this.name,
     pic: pic.present ? pic.value : this.pic,
+    boundary: boundary.present ? boundary.value : this.boundary,
   );
   Property copyWithCompanion(PropertiesCompanion data) {
     return Property(
@@ -269,6 +306,7 @@ class Property extends DataClass implements Insertable<Property> {
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
       name: data.name.present ? data.name.value : this.name,
       pic: data.pic.present ? data.pic.value : this.pic,
+      boundary: data.boundary.present ? data.boundary.value : this.boundary,
     );
   }
 
@@ -280,14 +318,15 @@ class Property extends DataClass implements Insertable<Property> {
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('name: $name, ')
-          ..write('pic: $pic')
+          ..write('pic: $pic, ')
+          ..write('boundary: $boundary')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, createdAt, updatedAt, deletedAt, name, pic);
+      Object.hash(id, createdAt, updatedAt, deletedAt, name, pic, boundary);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -297,7 +336,8 @@ class Property extends DataClass implements Insertable<Property> {
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
           other.name == this.name &&
-          other.pic == this.pic);
+          other.pic == this.pic &&
+          other.boundary == this.boundary);
 }
 
 class PropertiesCompanion extends UpdateCompanion<Property> {
@@ -307,6 +347,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
   final Value<DateTime?> deletedAt;
   final Value<String> name;
   final Value<String?> pic;
+  final Value<String?> boundary;
   final Value<int> rowid;
   const PropertiesCompanion({
     this.id = const Value.absent(),
@@ -315,6 +356,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     this.deletedAt = const Value.absent(),
     this.name = const Value.absent(),
     this.pic = const Value.absent(),
+    this.boundary = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PropertiesCompanion.insert({
@@ -324,6 +366,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     this.deletedAt = const Value.absent(),
     required String name,
     this.pic = const Value.absent(),
+    this.boundary = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -336,6 +379,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     Expression<DateTime>? deletedAt,
     Expression<String>? name,
     Expression<String>? pic,
+    Expression<String>? boundary,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -345,6 +389,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (name != null) 'name': name,
       if (pic != null) 'pic': pic,
+      if (boundary != null) 'boundary': boundary,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -356,6 +401,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     Value<DateTime?>? deletedAt,
     Value<String>? name,
     Value<String?>? pic,
+    Value<String?>? boundary,
     Value<int>? rowid,
   }) {
     return PropertiesCompanion(
@@ -365,6 +411,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
       deletedAt: deletedAt ?? this.deletedAt,
       name: name ?? this.name,
       pic: pic ?? this.pic,
+      boundary: boundary ?? this.boundary,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -390,6 +437,9 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
     if (pic.present) {
       map['pic'] = Variable<String>(pic.value);
     }
+    if (boundary.present) {
+      map['boundary'] = Variable<String>(boundary.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -405,6 +455,7 @@ class PropertiesCompanion extends UpdateCompanion<Property> {
           ..write('deletedAt: $deletedAt, ')
           ..write('name: $name, ')
           ..write('pic: $pic, ')
+          ..write('boundary: $boundary, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -639,9 +690,12 @@ class Paddock extends DataClass implements Insertable<Paddock> {
   final DateTime? deletedAt;
   final String propertyId;
   final String name;
+
+  /// Set from the boundary whenever one is saved, and typed otherwise.
   final double hectares;
 
-  /// GeoJSON polygon, filled in when map drawing lands.
+  /// A GeoJSON Polygon geometry, one outer ring in WGS 84, read and written by
+  /// `Boundary`. Null until drawn.
   final String? boundary;
   const Paddock({
     required this.id,
@@ -4342,6 +4396,7 @@ typedef $$PropertiesTableCreateCompanionBuilder =
       Value<DateTime?> deletedAt,
       required String name,
       Value<String?> pic,
+      Value<String?> boundary,
       Value<int> rowid,
     });
 typedef $$PropertiesTableUpdateCompanionBuilder =
@@ -4352,6 +4407,7 @@ typedef $$PropertiesTableUpdateCompanionBuilder =
       Value<DateTime?> deletedAt,
       Value<String> name,
       Value<String?> pic,
+      Value<String?> boundary,
       Value<int> rowid,
     });
 
@@ -4415,6 +4471,11 @@ class $$PropertiesTableFilterComposer
 
   ColumnFilters<String> get pic => $composableBuilder(
     column: $table.pic,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get boundary => $composableBuilder(
+    column: $table.boundary,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4482,6 +4543,11 @@ class $$PropertiesTableOrderingComposer
     column: $table.pic,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get boundary => $composableBuilder(
+    column: $table.boundary,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PropertiesTableAnnotationComposer
@@ -4510,6 +4576,9 @@ class $$PropertiesTableAnnotationComposer
 
   GeneratedColumn<String> get pic =>
       $composableBuilder(column: $table.pic, builder: (column) => column);
+
+  GeneratedColumn<String> get boundary =>
+      $composableBuilder(column: $table.boundary, builder: (column) => column);
 
   Expression<T> paddocksRefs<T extends Object>(
     Expression<T> Function($$PaddocksTableAnnotationComposer a) f,
@@ -4571,6 +4640,7 @@ class $$PropertiesTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String?> pic = const Value.absent(),
+                Value<String?> boundary = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PropertiesCompanion(
                 id: id,
@@ -4579,6 +4649,7 @@ class $$PropertiesTableTableManager
                 deletedAt: deletedAt,
                 name: name,
                 pic: pic,
+                boundary: boundary,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4589,6 +4660,7 @@ class $$PropertiesTableTableManager
                 Value<DateTime?> deletedAt = const Value.absent(),
                 required String name,
                 Value<String?> pic = const Value.absent(),
+                Value<String?> boundary = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PropertiesCompanion.insert(
                 id: id,
@@ -4597,6 +4669,7 @@ class $$PropertiesTableTableManager
                 deletedAt: deletedAt,
                 name: name,
                 pic: pic,
+                boundary: boundary,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

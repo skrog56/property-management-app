@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import 'app_database.dart';
 import 'app_settings.dart';
+import 'boundary.dart';
 import 'tables.dart';
 import 'tag_numbers.dart';
 
@@ -1404,10 +1405,13 @@ class LivestockRepository {
     return id;
   }
 
+  /// With a [boundary], the paddock's area is the boundary's, whatever
+  /// [hectares] says.
   Future<String> createPaddock(
     String propertyId,
     String name, {
     double hectares = 0,
+    Boundary? boundary,
   }) async {
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
@@ -1420,11 +1424,33 @@ class LivestockRepository {
             updatedAt: now,
             propertyId: propertyId,
             name: name,
-            hectares: Value(hectares),
+            hectares: Value(boundary?.hectares ?? hectares),
+            boundary: Value(boundary?.toGeoJson()),
           ),
         );
     return id;
   }
+
+  /// Draws the paddock as [boundary], its area following, or rubs the
+  /// boundary out and leaves the area as it was.
+  Future<void> setPaddockBoundary(String id, Boundary? boundary) =>
+      (db.update(db.paddocks)..where((p) => p.id.equals(id))).write(
+        PaddocksCompanion(
+          boundary: Value(boundary?.toGeoJson()),
+          hectares: boundary == null
+              ? const Value.absent()
+              : Value(boundary.hectares),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
+
+  Future<void> setPropertyBoundary(String id, Boundary? boundary) =>
+      (db.update(db.properties)..where((p) => p.id.equals(id))).write(
+        PropertiesCompanion(
+          boundary: Value(boundary?.toGeoJson()),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ),
+      );
 
   Future<List<Property>> properties() =>
       (db.select(db.properties)..where((p) => p.deletedAt.isNull())).get();

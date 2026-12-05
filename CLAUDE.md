@@ -262,6 +262,13 @@ and `put`. The developer reset leaves them alone.
 **An area is stored in hectares** whatever `AreaUnit` the user chose. Show it
 with `settings.areaUnit.format`, and convert what is typed with `toHectares`.
 
+**A boundary is one outer ring in WGS 84**, no holes and no parts, stored as a
+GeoJSON Polygon geometry in the `boundary` column of `paddocks` and
+`properties`. Read and write it only through `Boundary`
+(`lib/data/boundary.dart`), which closes the ring counter-clockwise and
+measures it on a sphere. Saving a paddock's boundary sets its `hectares`; a
+property has no area column, so its area is always its boundary's.
+
 **Tags turned off hide only the ways in**: the Tags destination, Home's tile,
 an intake's tag field and a mob's *Add tags*. Anything that shows tags already
 recorded, or asks for a mob's tags when its tagged head moves, stays, or the

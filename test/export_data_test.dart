@@ -164,8 +164,10 @@ void main() {
     final paddocks = await sheet(ExportList.paddocks);
 
     expect(paddocks.columns, contains('Area (ac)'));
-    final northFlat = paddocks.rows.firstWhere((r) => r[2] == 'North Flat');
-    expect(northFlat[3], closeTo(296.53, 0.01));
+    // House Yards is the sample's one paddock not drawn, so its area is the
+    // typed 5 ha rather than its boundary's.
+    final yards = paddocks.rows.firstWhere((r) => r[2] == 'House Yards');
+    expect(yards[3], closeTo(12.36, 0.01));
   });
 
   test('a property with no paddocks still has a row', () async {
