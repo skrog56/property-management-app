@@ -71,7 +71,7 @@ List<Crumb> _trailTo(AppDestination destination, String path) => [
 
 List<HomeDestination> homeDestinations({
   bool developer = devMode,
-  MapServices mapServices = const MapServices(),
+  MapServices? mapServices,
 }) {
   final propertiesTrail = _trailTo(_properties, propertiesPath);
   final mapTrail = _trailTo(_map, mapPath);
@@ -126,7 +126,7 @@ List<HomeDestination> homeDestinations({
           propertyId: state.uri.queryParameters['property'],
           paddockId: state.uri.queryParameters['paddock'],
           draw: state.uri.queryParameters['draw'] == '1',
-          services: mapServices,
+          services: mapServices ?? MapServices.offline,
         ),
       ),
     ),
@@ -225,11 +225,11 @@ List<HomeDestination> homeDestinations({
 GoRouter buildRouter({
   String initialLocation = homePath,
   bool developer = devMode,
-  MapServices mapServices = const MapServices(),
+  MapServices? mapServices,
 }) {
   final entries = homeDestinations(
     developer: developer,
-    mapServices: mapServices,
+    mapServices: mapServices ?? MapServices.online(),
   );
 
   return GoRouter(

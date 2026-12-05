@@ -37,11 +37,18 @@ class PillSearchField extends StatelessWidget {
     required this.controller,
     required this.hintText,
     required this.onChanged,
+    this.onSubmitted,
+    this.focusNode,
   });
 
   final TextEditingController controller;
   final String hintText;
   final ValueChanged<String> onChanged;
+
+  /// Given, the keyboard's action is Search and runs it, for a search that
+  /// waits to be asked rather than narrowing as it is typed.
+  final ValueChanged<String>? onSubmitted;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +59,9 @@ class PillSearchField extends StatelessWidget {
       valueListenable: controller,
       builder: (context, value, _) => TextField(
         controller: controller,
+        focusNode: focusNode,
+        textInputAction: onSubmitted == null ? null : TextInputAction.search,
+        onSubmitted: onSubmitted,
         decoration: InputDecoration(
           // Past half of any height the field takes, so its ends stay round.
           border: const OutlineInputBorder(

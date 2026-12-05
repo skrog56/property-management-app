@@ -1452,6 +1452,23 @@ class LivestockRepository {
         ),
       );
 
+  /// Boundaries read from a file, for [propertyId] and its paddocks, and
+  /// paddocks new from it, written together or not at all.
+  Future<void> importBoundaries(
+    String propertyId, {
+    Boundary? property,
+    Map<String, Boundary> paddocks = const {},
+    List<(String name, Boundary boundary)> newPaddocks = const [],
+  }) => db.transaction(() async {
+    if (property != null) await setPropertyBoundary(propertyId, property);
+    for (final MapEntry(key: id, value: boundary) in paddocks.entries) {
+      await setPaddockBoundary(id, boundary);
+    }
+    for (final (name, boundary) in newPaddocks) {
+      await createPaddock(propertyId, name, boundary: boundary);
+    }
+  });
+
   Future<List<Property>> properties() =>
       (db.select(db.properties)..where((p) => p.deletedAt.isNull())).get();
 

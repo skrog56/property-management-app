@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
@@ -12,10 +15,13 @@ import '../../shell/trail_bar.dart';
 import 'boundary_draft.dart';
 import 'boundary_editor.dart';
 import 'farm_map.dart';
+import 'import_dialog.dart';
+import 'locator.dart';
 import 'map_panel.dart';
 import 'map_services.dart';
 import 'map_tiles.dart';
 import 'paths.dart';
+import 'place_finder.dart';
 
 /// Every property and paddock drawn on the ground, each showing its head
 /// counts on hover and its details once chosen. What is chosen is in the URL,
@@ -27,7 +33,7 @@ class MapPage extends StatefulWidget {
     this.propertyId,
     this.paddockId,
     this.draw = false,
-    this.services = const MapServices(),
+    required this.services,
   });
 
   /// The steps to the map, which the chosen property and paddock extend.
@@ -63,6 +69,11 @@ class _MapPageState extends State<MapPage> {
   /// ends.
   BoundaryDraft? _draft;
   bool _saving = false;
+
+  /// Following the device, from the first press of My location, and where
+  /// it is once known.
+  StreamSubscription<Fix>? _following;
+  Fix? _fix;
 
   /// The map is ready for [_camera] to move it.
   bool _ready = false;
@@ -107,6 +118,7 @@ class _MapPageState extends State<MapPage> {
 
   @override
   void dispose() {
+    _following?.cancel();
     _draft?.dispose();
     _camera.dispose();
     _hits.dispose();
@@ -166,12 +178,19 @@ class _MapPageState extends State<MapPage> {
   /// map has loaded.
   void _startDraft(FarmMap map) {
     if (!_drawing || _draft != null) return;
-    final shape = switch (_chosen) {
-      PaddockItem(:final id) => map.paddock(id)?.shape,
-      PropertyItem(:final id) => map.property(id)?.shape,
-      null => null,
+    final (exists, shape) = switch (_chosen) {
+      PaddockItem(:final id) => (
+        map.paddock(id) != null,
+        map.paddock(id)?.shape,
+      ),
+      PropertyItem(:final id) => (
+        map.property(id) != null,
+        map.property(id)?.shape,
+      ),
+      null => (false, null),
     };
-    _draft = BoundaryDraft(shape?.corners ?? const []);
+    // A link to something since removed shows it gone, not an empty drawing.
+    if (exists) _draft = BoundaryDraft(shape?.corners ?? const []);
   }
 
   void _dropDraft() {
@@ -214,6 +233,73 @@ class _MapPageState extends State<MapPage> {
     if (mounted) _choose(_chosen);
   }
 
+  /// Goes to where the device is, following it from the first press on.
+  void _locate(Locator locator) {
+    if (_fix case final fix?) return _goTo(fix);
+    if (_following != null) return;
+    _following = locator.follow().listen(
+      (fix) {
+        final first = _fix == null;
+        setState(() => _fix = fix);
+        if (first) _goTo(fix);
+      },
+      onError: (Object error) {
+        _following = null;
+        if (!mounted) return;
+        setState(() => _fix = null);
+        final problem = error is LocationUnavailable
+            ? error.problem
+            : LocationProblem.unavailable;
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(problem.message)));
+      },
+      cancelOnError: true,
+    );
+    setState(() {});
+  }
+
+  void _goTo(Fix fix) =>
+      _camera.move(fix.at, math.max(_camera.camera.zoom, 15));
+
+  /// The device's place on the map, in the blue of every map's.
+  List<Widget> _here(Fix fix) => [
+    CircleLayer(
+      circles: [
+        CircleMarker(
+          point: fix.at,
+          radius: fix.metres,
+          useRadiusInMeter: true,
+          color: Colors.blue.withValues(alpha: 0.15),
+          borderColor: Colors.blue.withValues(alpha: 0.5),
+          borderStrokeWidth: 1,
+        ),
+      ],
+    ),
+    MarkerLayer(
+      markers: [
+        Marker(
+          point: fix.at,
+          width: 20,
+          height: 20,
+          child: Semantics(
+            label: 'You are here',
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.blue,
+                border: Border.all(color: Colors.white, width: 3),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black38, blurRadius: 3),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  ];
+
   void _zoomBy(double step) {
     final camera = _camera.camera;
     _camera.move(camera.center, camera.zoom + step);
@@ -243,6 +329,13 @@ class _MapPageState extends State<MapPage> {
                   icon: Icons.draw_outlined,
                   label: 'Draw',
                   onPressed: (context) => _chooseToDraw(context, map),
+                ),
+              if (widget.services.chooseFile case final chooseFile?
+                  when !_drawing && map != null && map.properties.isNotEmpty)
+                BarAction(
+                  icon: Icons.upload_file_outlined,
+                  label: 'Import',
+                  onPressed: (context) => _import(context, map, chooseFile),
                 ),
             ],
             mayLeave: _mayStopDrawing,
@@ -299,6 +392,36 @@ class _MapPageState extends State<MapPage> {
     });
   }
 
+  Future<void> _import(
+    BuildContext context,
+    FarmMap map,
+    FileChooser chooseFile,
+  ) async {
+    final propertyId = await showFormDialog<String>(
+      context,
+      builder: (_) => ImportDialog(
+        map: map,
+        chooseFile: chooseFile,
+        propertyId:
+            map.paddock(widget.paddockId)?.property.id ?? widget.propertyId,
+      ),
+    );
+    if (propertyId == null) return;
+    // Around its new shapes, which the page's own stream may not have yet.
+    final fresh = FarmMap(
+      (await _repository!.watchOverview().first).properties,
+    );
+    if (!context.mounted) return;
+    // Left to the fit below rather than the change of what is chosen.
+    _tapping = _chosen != PropertyItem(propertyId);
+    context.go(mapLocation(propertyId: propertyId));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_ready) return;
+      final bounds = fresh.property(propertyId)?.extent ?? fresh.extent;
+      _camera.fitCamera(_fit(bounds));
+    });
+  }
+
   List<Crumb> _crumbs(FarmMap? map) {
     final paddock = map?.paddock(widget.paddockId);
     final propertyId = paddock?.property.id ?? widget.propertyId;
@@ -340,6 +463,30 @@ class _MapPageState extends State<MapPage> {
     final view = Stack(
       children: [
         Positioned.fill(child: _map(map, base)),
+        if (widget.services.places case final places?)
+          PositionedDirectional(
+            top: 12,
+            start: 12,
+            // Clear of the controls.
+            end: 76,
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: PlaceFinder(
+                  search: places,
+                  near: () => _camera.camera.visibleBounds,
+                  onFound: (place) => _camera.fitCamera(
+                    CameraFit.bounds(
+                      bounds: place.bounds,
+                      padding: const EdgeInsets.all(48),
+                      maxZoom: 15,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         PositionedDirectional(
           top: 12,
           end: 12,
@@ -349,6 +496,11 @@ class _MapPageState extends State<MapPage> {
             onZoomOut: () => _zoomBy(-1),
             onFitEverything: map.extent == null ? null : _fitEverything,
             onBase: (next) => next.keep(_repository!.settings),
+            onLocate: switch (widget.services.locator) {
+              final locator? => () => _locate(locator),
+              null => null,
+            },
+            located: _fix != null,
           ),
         ),
         ValueListenableBuilder(
@@ -526,6 +678,7 @@ class _MapPageState extends State<MapPage> {
                   ),
             ],
           ),
+        if (_fix case final fix?) ..._here(fix),
         if (widget.services.tiles) base.attribution(),
       ],
     );
@@ -733,6 +886,8 @@ class _MapControls extends StatelessWidget {
     required this.onZoomOut,
     required this.onFitEverything,
     required this.onBase,
+    required this.onLocate,
+    required this.located,
   });
 
   final MapBase base;
@@ -740,6 +895,10 @@ class _MapControls extends StatelessWidget {
   final VoidCallback onZoomOut;
   final VoidCallback? onFitEverything;
   final ValueChanged<MapBase> onBase;
+
+  /// Null where the device can't be located.
+  final VoidCallback? onLocate;
+  final bool located;
 
   @override
   Widget build(BuildContext context) {
@@ -770,6 +929,14 @@ class _MapControls extends StatelessWidget {
             icon: const Icon(Icons.fit_screen_outlined),
             onPressed: onFitEverything,
           ),
+          if (onLocate != null)
+            IconButton(
+              tooltip: 'My location',
+              icon: Icon(
+                located ? Icons.my_location : Icons.location_searching,
+              ),
+              onPressed: onLocate,
+            ),
           IconButton(
             tooltip: 'Show ${next.label.toLowerCase()}',
             icon: Icon(next.icon),

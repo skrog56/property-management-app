@@ -2,6 +2,9 @@
     <!-- Map tiles. The debug and profile manifests grant it for development
          only, so a release build without it here draws blank maps. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- My location on the map, asked on first use and only while open. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <application
         android:label="Property Management App"
         android:name="${applicationName}"

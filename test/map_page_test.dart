@@ -602,6 +602,20 @@ void main() {
       expect(find.text('Boundary of House Yards'), findsOneWidget);
     });
 
+    testPage('a link to draw something removed says it is gone', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=gone&draw=1',
+        width: 1300,
+      );
+
+      expect(find.text('This is no longer here.'), findsOneWidget);
+      expect(find.text('Save'), findsNothing);
+    });
+
     testPage('a chosen paddock offers to redraw it', (tester) async {
       final router = await pumpRouted(
         tester,

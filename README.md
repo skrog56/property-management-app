@@ -21,6 +21,12 @@ rather than an oversight; see [`JOURNAL.md`](JOURNAL.md).
   paddocks under one property, then the livestock standing in one paddock with
   that paddock's own movement history. Head counts at every tier are derived
   from the ledger.
+- **Map** — every property and paddock drawn on satellite imagery or a street
+  map, each showing its head; pointing at one shows its mobs, and a tap its
+  details and a link to its page. Boundaries are drawn corner by corner on
+  the map or imported from GeoJSON, KML or KMZ, and a paddock's area comes
+  from its boundary. The map finds a town or road by name and shows where
+  the device is.
 - **Movements** — one form records all four kinds of event: intake, a move
   between paddocks, ageing into the next class, and an end state such as
   meatworks or sold. Counts are **derived** from an append-only ledger rather
@@ -293,6 +299,12 @@ Enrol in Play App Signing when creating the listing. Without it, losing the
 keystore permanently ends your ability to update the app; with it, Google holds
 the app-signing key and only the upload key is yours to lose.
 
+The main manifest asks for `INTERNET`, for the map, and coarse and fine
+location, for *My location*. Only the debug and profile manifests had
+`INTERNET` before the map, so a release build without it here draws no tiles.
+Play's Data safety form has to declare the location, used only while the app
+is open and never stored.
+
 ### iOS → App Store / TestFlight
 
 Needs a team selected under Signing & Capabilities in `ios/Runner.xcworkspace`,
@@ -307,6 +319,9 @@ App Store review but is still a review. Distributing to devices you own without
 any of this is possible only through a free personal team, whose builds expire
 after seven days.
 
+`NSLocationWhenInUseUsageDescription` in `ios/Runner/Info.plist` is the reason
+shown when *My location* first asks. Without it iOS refuses without asking.
+
 ### macOS
 
 Two routes, and they differ more than they look:
@@ -317,10 +332,12 @@ Two routes, and they differ more than they look:
 - **Mac App Store** — a separate provisioning profile and full review.
 
 Both entitlements files enable the app sandbox, so the app may do only what they
-list: `com.apple.security.network.client` for the map's tiles, and
-`files.user-selected.read-write` for saving an export. A sandboxed build missing
-one fails silently rather than loudly: without the first, the map draws without
-its tiles.
+list: `com.apple.security.network.client` for the map's tiles and place search,
+`files.user-selected.read-write` for saving an export and importing boundaries,
+and `com.apple.security.personal-information.location` for *My location*, which
+`NSLocationUsageDescription` in `Info.plist` explains to the user. A sandboxed
+build missing one fails silently rather than loudly: without the first, the map
+draws without its tiles.
 
 ### Windows
 
@@ -336,6 +353,10 @@ and shipped. Two caveats:
 For a real installer, `msix` (pub package) or MSI tooling wraps the same output.
 
 ### Linux
+
+*My location* asks GeoClue over D-Bus, which most desktop distributions run.
+Without it the map says the location isn't available, and everything else
+works.
 
 `build/linux/x64/release/bundle/` is likewise a directory, not a single binary.
 Packaging options in rough order of effort: tarball, `.deb`, then Flatpak or
@@ -387,6 +408,8 @@ lib/
   features/
     home/             Where the app opens: everything at a glance
     properties/       Three tiers: properties → paddocks → one paddock's livestock
+    map/              The map: shapes and head counts, drawing and importing
+                      boundaries, finding a place, my location
     transfers/        The movement form — one dialog, four kinds — and the
                       shortcuts on a mob: Record death, ready to sell
     tags/             Tag search and pages, tag entry, tagging a mob
@@ -425,7 +448,9 @@ at runtime, so re-download both when upgrading drift.
 
 ## Not yet proven
 
-Camera and QR tag scanning, GPS, and map tile rendering. Tag numbers can be
+Camera and QR tag scanning. The map's tiles, place search and *My location*
+are built and tested, but not yet seen working on each target's device —
+location least of all, since each platform asks for it its own way. Tag numbers can be
 typed, pasted, or sent by a reader that acts as a keyboard, which needs nothing
 platform-specific; reading them by camera is still unbuilt. Offline-first storage
 was the big one and is now settled — `drift` gives real SQLite on all six —

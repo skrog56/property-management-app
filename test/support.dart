@@ -60,7 +60,7 @@ Future<GoRouter> pumpRouted(
   String location = '/properties',
   double width = 420,
   bool developer = false,
-  MapServices mapServices = MapServices.offline,
+  MapServices? mapServices,
 }) async {
   tester.view.devicePixelRatio = 1.0;
   tester.view.physicalSize = Size(width, 900);
@@ -69,7 +69,7 @@ Future<GoRouter> pumpRouted(
   final router = buildRouter(
     initialLocation: location,
     developer: developer,
-    mapServices: mapServices,
+    mapServices: mapServices ?? MapServices.offline,
   );
   addTearDown(router.dispose);
 

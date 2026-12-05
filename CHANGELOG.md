@@ -62,6 +62,25 @@ same commit — a deliberate act, never a side effect of another change.
   - **A paddock's area comes from its boundary**: saving one sets the area,
     and says beforehand what it will be. A property's area is its boundary's.
   - Cancel, back or a crumb asks before discarding what is drawn.
+- **Find a place.** A search over the map finds a town, road or landmark
+  in Australia by name, nearest the view first, and moves the map to the one
+  chosen. It searches when asked, by Enter or the keyboard's search key,
+  not as it is typed. Results come from OpenStreetMap's Nominatim and say so.
+- **My location.** A map control shows where the device is, with a circle
+  for how far out that may be, and goes there. The first press asks leave to
+  know it; nothing is asked before, nothing is stored, and nothing is
+  followed while the app is closed. If location is off or refused, it says
+  so.
+- **Import boundaries** from a GeoJSON, KML or KMZ file, by *Import* in the
+  map's bar. Each polygon in the file becomes a shape, under its name; a
+  multipolygon's parts become one each, and holes are dropped.
+  - Each shape goes to the property's boundary, an existing paddock or a new
+    paddock under its name, or is left out. A shape named like a paddock or
+    the property starts out going there; any other starts as a new paddock.
+  - Two shapes can't go to one place, and a file whose coordinates aren't
+    degrees is refused with the reason. Shapes that cross themselves are
+    left out, and counted.
+  - Everything chosen is written together, and the map fits the property.
 - **Export.** Settings has two tabs, *Settings* and *Data*, and *Data*
   saves the farm's records as a PDF report, an Excel workbook, CSV or a JSON
   backup, starting on PDF. *Export* in the bar on Home and Activity opens it.

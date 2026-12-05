@@ -86,9 +86,15 @@ lib/
                       streets tiles (MapBase, the one place they're defined),
                       chosen by tap or `?property=` / `?paddock=` on its
                       URL, and `&draw=1` while its boundary is drawn
-                      (BoundaryDraft, the corners and their undo); MapServices,
-                      all it reaches outside the app for, which tests replace
-                      (`MapServices.offline`)
+                      (BoundaryDraft, the corners and their undo);
+                      PlaceFinder, a search by name through Nominatim,
+                      whose policy it keeps (on submit only, one request a
+                      second, results kept); MapServices, all it reaches
+                      outside the app for, which tests replace
+                      (`MapServices.offline`, or with fakes); Locator,
+                      My location through geolocator; ImportDialog, shapes
+                      from GeoJSON, KML or KMZ (`readBoundaries`, told
+                      apart by content) to where each is chosen to go
     transfers/        The movement form — one dialog, four kinds — which a
                       mob's Record death and ready-to-sell shortcuts open
                       locked to one job
@@ -236,6 +242,30 @@ such as end states or tag reasons, stays a `DropdownButtonFormField`, where
 typing would only slow the choice. A class or mob is a `classEntry`, so it is
 led and found by its animal.
 
+## Map
+
+**Both tile sources are keyless and defined only in `MapBase`**
+(`lib/features/map/map_tiles.dart`): Esri World Imagery and OpenStreetMap.
+Esri's terms want an account once the app has real users, so the satellite
+source must move to a keyed plan before then. OpenStreetMap blocks a native app
+that doesn't name itself (`userAgentPackageName`) and wants its credit shown for
+at least five seconds, which the attribution layer does: keep it.
+
+**Nominatim allows one request a second, never one per keystroke**, and wants
+results kept. `NominatimSearch` keeps to all three. Don't make the place search
+narrow as it is typed.
+
+**Everything the map reaches outside the app for goes through `MapServices`**:
+tiles, the place search, the location, the file chooser. Tests pass
+`MapServices.offline` or fakes, so none touches the network or a plugin
+channel. Something new the map reaches for belongs there too.
+
+**Location is asked for while the app is open, never in the background**, and
+each platform needs its own leave: both location permissions in the Android
+main manifest, `NSLocationWhenInUseUsageDescription` on iOS,
+`NSLocationUsageDescription` and the `personal-information.location`
+entitlement on macOS. Missing any, that platform refuses without saying why.
+
 ## Data layer
 
 `lib/data/tables.dart` is the schema; `app_database.g.dart` is generated, so run
@@ -305,7 +335,7 @@ and a sync client copying a live SQLite file can corrupt it.
 
 `device_info_plus`, `package_info_plus`, `drift` + `drift_flutter`,
 `path_provider`, `uuid`, `go_router`, `file_picker`, `pdf`, `archive`,
-`flutter_map` + `latlong2`, `url_launcher`, and
+`flutter_map` + `latlong2`, `url_launcher`, `http`, `geolocator`, `xml`, and
 `flutter_localizations` from the
 SDK, which sets the app in Australian English (`lib/app/locale.dart`) so
 Flutter's own widgets read and write dates dd/mm/yyyy, as the app does. A test
@@ -327,6 +357,11 @@ reach for them without reopening the decision:
 **`excel`** is rejected too, for another reason: it has not been published
 since 2024 and needs an `xml` older than `pdf` accepts. The workbook is
 written by hand in `export_formats.dart` and zipped with `archive`.
+
+**`geolocator` must stay at `^14.1.2`.** Linux arrived in 14.0.2, through
+GeoClue, which holds `dbus` at 0.7. Left to choose, pub took 14.0.1 to keep
+a newer `dbus`, and the lock showed no Linux package at all: check for
+`geolocator_linux` in `pubspec.lock` after any upgrade.
 
 Animal icons are not a dependency either. Material Icons has no cattle, sheep
 or goats, so `SpeciesIcon` paints IconOven's MIT-licensed stroke icons from

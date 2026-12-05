@@ -7,6 +7,118 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-05 — The map
+
+### What prompted it
+
+Phase 3 of the plan. The specification asks for it in two lines: "custom map
+drawing to make paddocks (admin thing)" and something "selectable/hoverable to
+see properties/paddocks/numbers in them". `paddocks.boundary` had sat unused
+since the schema began, waiting for it.
+
+### Decided
+
+- **Satellite and streets, both keyless**, the user's choice: Esri World
+  Imagery and OpenStreetMap, switched on the map and kept as a setting. Esri's
+  terms want an account for production use, so a keyed plan has to replace it
+  before there are real users. CLAUDE.md says so where the sources are
+  defined.
+- **Map in the phone's bar, Tags behind More**, the user's choice. A tag is
+  looked up rather than browsed, and a mob's tags are on its paddock's page.
+- **Properties are drawn too**, the user's choice: schema v6 adds
+  `properties.boundary`. It discards nothing. A property has no area column;
+  its area is its boundary's.
+- **A boundary is one outer ring**, stored as a GeoJSON Polygon in WGS 84,
+  closed and counter-clockwise, seven decimal places. No holes and no parts:
+  a paddock with a dam in it is still the whole paddock. Areas are measured
+  on a sphere by spherical excess, within a fraction of a percent of the
+  ellipsoid at a paddock's size.
+- **Saving a paddock's boundary sets its area.** Rubbing one out leaves the
+  area as it was. These are the first in-place updates of property and paddock
+  rows; they are not ledger rows, and sync can settle them last-writer-wins.
+- **What is chosen lives in the URL**, as `?paddock=`, `?property=` and
+  `&draw=1`, like Activity's and Settings'. A tap on the map chooses without
+  moving the camera; arriving by a link, a crumb or *Show on map* fits the
+  camera to it.
+- **One panel, two places.** Beside the map at two panes or more, docked
+  under it on a narrow window: never over it, where it would hide the credit
+  the tile terms ask for. With nothing chosen on a wide window it lists
+  everything, which is how an undrawn paddock is reached.
+- **Drawing**: a tap adds a corner after the chosen one; corners drag, and a
+  dot mid-edge drags out a new corner. Saving needs three corners and no
+  crossing edges, said as a blocker as forms do. Leaving with unsaved corners
+  asks first, by Cancel, the system's back or a crumb. That last needed
+  `TrailBar.mayLeave`, which any page with unsaved work can use.
+- **Handles claim the pointer** with an `EagerGestureRecognizer` and follow it
+  with a `Listener`, so the map's own drag recognisers can't take a drag meant
+  for a handle and pan instead. A test drags a corner and checks the others
+  stay put.
+- **Find a place through Nominatim**, keeping its policy: on submit only, one
+  request a second, results kept, the credit shown, the app named in the
+  User-Agent and no contact details. Australia only, nearest the view first.
+- **My location through geolocator**, asked on the first press and never at
+  launch, only while the app is open, and nothing stored.
+- **Import from GeoJSON, KML or KMZ**, told apart by content because a
+  phone's picker can't filter by those extensions. Each shape goes where its
+  name says, if it matches a paddock or the property, and otherwise to a new
+  paddock, which the user can unchoose. Defaulting the rest to *left out*
+  would make a fresh farm's import a row-by-row chore.
+- **`MapServices` carries everything the map reaches outside the app for**:
+  tiles, search, location and the file chooser. Tests pass fakes, so none
+  touches the network or a channel.
+
+### Dead ends and bugs
+
+- **A release APK would have drawn no tiles.** Only the debug and profile
+  Android manifests had `INTERNET`; the plan hadn't caught it.
+- **Pub quietly dropped Linux location.** Asked for geolocator, it took
+  14.0.1 to keep `dbus` at 0.8, and 14.0.1 has no Linux package. 14.1.2 has
+  one, through GeoClue, which wants `dbus` 0.7. The constraint is now
+  `^14.1.2`, and CLAUDE.md says to check for `geolocator_linux` in the lock.
+- **The rail overflowed a short window.** With Map added and Developer in a
+  debug build, the labelled rail's eight destinations ran off an 800 × 600
+  window. A phone on its side was already past the limit. The rail scrolls
+  now.
+- **Light shapes on a light background.** Shapes over satellite are drawn
+  light, and before the imagery arrives, or without a connection, they sat on
+  the light placeholder. The background is dark under satellite now.
+- **Save scrolled out of a phone's card** while drawing. Only the content
+  above the buttons scrolls now.
+- **A stream's errors don't reach a `try` around `yield*`**; they go straight
+  to the output. The location errors are mapped on the stream instead.
+
+### Verification
+
+- `flutter analyze` clean, and 440 tests passing. The map's tests run through
+  the real routes with fake services at 360, 800 and 1300 dp: tapping and
+  hovering shapes, deep links, drawing by taps and drags, the blockers, undo,
+  discarding, the place search, my location and importing. The importer reads
+  GeoJSON, KML and KMZ fixtures, and the migration test carries a v5 farm to
+  v6.
+- `flutter build web`, `flutter build linux` and `flutter build apk`, all
+  release, pass. macOS, iOS and Windows are left to CI.
+- The map was rendered in tests with the real fonts, wide and on a phone,
+  browsing and drawing, which is how the light-on-light shapes, the hidden
+  Save and a corner under the controls were found. Nothing has been checked by
+  hand in a running app yet.
+
+### Open
+
+- **A keyed imagery plan** before real users, or another satellite source.
+- **Not yet seen on a device.** Tiles, search, location and import are tested
+  with fakes and built, but nobody has watched them run on each target:
+  location on macOS, iOS, Android and Windows least of all, since each asks
+  in its own way.
+- **Drawing is for anyone** until Phase 4 brings roles, when it becomes an
+  admin's.
+- **Leaving by the rail while drawing doesn't ask.** The draft survives a
+  switch to another destination, since the branch is kept, but tapping Map
+  itself returns to the map's top and drops it.
+- Snapping a corner to a neighbour's, exporting boundaries, walking one with
+  GPS, and keeping areas for offline use stay for later.
+
+---
+
 ## 2026-11-16 — Export
 
 ### What prompted it
