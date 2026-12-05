@@ -6,7 +6,11 @@ import 'package:latlong2/latlong.dart';
 import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../shell/breakpoints.dart';
+import '../../shell/form_dialog.dart';
+import '../../shell/search_picker.dart';
 import '../../shell/trail_bar.dart';
+import 'boundary_draft.dart';
+import 'boundary_editor.dart';
 import 'farm_map.dart';
 import 'map_panel.dart';
 import 'map_services.dart';
@@ -15,13 +19,14 @@ import 'paths.dart';
 
 /// Every property and paddock drawn on the ground, each showing its head
 /// counts on hover and its details once chosen. What is chosen is in the URL,
-/// as `?property=` or `?paddock=`.
+/// as `?property=` or `?paddock=`, and `&draw=1` while its boundary is drawn.
 class MapPage extends StatefulWidget {
   const MapPage({
     super.key,
     required this.trail,
     this.propertyId,
     this.paddockId,
+    this.draw = false,
     this.services = const MapServices(),
   });
 
@@ -30,6 +35,7 @@ class MapPage extends StatefulWidget {
 
   final String? propertyId;
   final String? paddockId;
+  final bool draw;
   final MapServices services;
 
   @override
@@ -50,7 +56,13 @@ class _MapPageState extends State<MapPage> {
   final _camera = MapController();
   final LayerHitNotifier<MapItem> _hits = ValueNotifier(null);
   final _hovered = ValueNotifier<({MapItem item, Offset at})?>(null);
+  Overview? _seen;
   FarmMap? _latest;
+
+  /// The boundary being drawn, from when the map has loaded until drawing
+  /// ends.
+  BoundaryDraft? _draft;
+  bool _saving = false;
 
   /// The map is ready for [_camera] to move it.
   bool _ready = false;
@@ -64,6 +76,8 @@ class _MapPageState extends State<MapPage> {
     (_, final id?) => PropertyItem(id),
     _ => null,
   };
+
+  bool get _drawing => widget.draw && _chosen != null;
 
   @override
   void didChangeDependencies() {
@@ -88,10 +102,12 @@ class _MapPageState extends State<MapPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _fitChosen());
     }
     _tapping = false;
+    if (chosen != before || !_drawing) _dropDraft();
   }
 
   @override
   void dispose() {
+    _draft?.dispose();
     _camera.dispose();
     _hits.dispose();
     _hovered.dispose();
@@ -111,7 +127,13 @@ class _MapPageState extends State<MapPage> {
 
   CameraFit _fit(LatLngBounds? bounds) => CameraFit.bounds(
     bounds: bounds ?? _australia,
-    padding: const EdgeInsets.all(48),
+    // Clear of the controls down the right.
+    padding: const EdgeInsetsDirectional.fromSTEB(
+      48,
+      48,
+      96,
+      48,
+    ).resolve(Directionality.of(context)),
     maxZoom: _closest,
   );
 
@@ -140,6 +162,58 @@ class _MapPageState extends State<MapPage> {
     null => mapPath,
   };
 
+  /// Starts drawing what is chosen from its boundary as it stands, once the
+  /// map has loaded.
+  void _startDraft(FarmMap map) {
+    if (!_drawing || _draft != null) return;
+    final shape = switch (_chosen) {
+      PaddockItem(:final id) => map.paddock(id)?.shape,
+      PropertyItem(:final id) => map.property(id)?.shape,
+      null => null,
+    };
+    _draft = BoundaryDraft(shape?.corners ?? const []);
+  }
+
+  void _dropDraft() {
+    _draft?.dispose();
+    _draft = null;
+    _saving = false;
+  }
+
+  /// Whether drawing may end, asking first if anything is drawn unsaved.
+  Future<bool> _mayStopDrawing() async {
+    final draft = _draft;
+    if (!_drawing || draft == null || !draft.changed) return true;
+    final discard = await showFormDialog<bool>(
+      context,
+      builder: (context) => FormDialog(
+        title: 'Discard this boundary?',
+        dismissLabel: 'Keep drawing',
+        actionLabel: 'Discard',
+        onAction: () => Navigator.of(context).pop(true),
+        children: const [Text('What you have drawn since opening it is lost.')],
+      ),
+    );
+    return discard ?? false;
+  }
+
+  Future<void> _cancelDrawing() async {
+    if (await _mayStopDrawing() && mounted) _choose(_chosen);
+  }
+
+  Future<void> _save() async {
+    final boundary = _draft?.boundary;
+    if (boundary == null) return;
+    setState(() => _saving = true);
+    final repository = _repository!;
+    await switch (_chosen) {
+      PaddockItem(:final id) => repository.setPaddockBoundary(id, boundary),
+      PropertyItem(:final id) => repository.setPropertyBoundary(id, boundary),
+      null => Future<void>.value(),
+    };
+    if (mounted) _choose(_chosen);
+  }
+
   void _zoomBy(double step) {
     final camera = _camera.camera;
     _camera.move(camera.center, camera.zoom + step);
@@ -153,11 +227,26 @@ class _MapPageState extends State<MapPage> {
       stream: _overview,
       builder: (context, snapshot) {
         final overview = snapshot.data;
-        final map = overview == null ? null : FarmMap(overview.properties);
-        if (map != null) _latest = map;
+        if (overview != null && !identical(overview, _seen)) {
+          _seen = overview;
+          _latest = FarmMap(overview.properties);
+        }
+        final map = overview == null ? null : _latest;
+        if (map != null) _startDraft(map);
 
-        return Scaffold(
-          appBar: TrailBar([...widget.trail, ..._crumbs(map)]),
+        final page = Scaffold(
+          appBar: TrailBar(
+            [...widget.trail, ..._crumbs(map)],
+            actions: [
+              if (!_drawing && map != null && map.properties.isNotEmpty)
+                BarAction(
+                  icon: Icons.draw_outlined,
+                  label: 'Draw',
+                  onPressed: (context) => _chooseToDraw(context, map),
+                ),
+            ],
+            mayLeave: _mayStopDrawing,
+          ),
           body: map == null
               ? const Center(child: CircularProgressIndicator())
               : ListenableBuilder(
@@ -175,8 +264,39 @@ class _MapPageState extends State<MapPage> {
                   ),
                 ),
         );
+
+        final draft = _draft;
+        if (!_drawing || draft == null) return page;
+        // The system's back, which the bar's own back arrow and crumbs ask
+        // through mayLeave.
+        return ListenableBuilder(
+          listenable: draft,
+          builder: (context, child) => PopScope(
+            canPop: !draft.changed,
+            onPopInvokedWithResult: (popped, _) async {
+              // Back ends drawing, and stays on the map.
+              if (!popped && await _mayStopDrawing() && mounted) {
+                _choose(_chosen);
+              }
+            },
+            child: child!,
+          ),
+          child: page,
+        );
       },
     );
+  }
+
+  Future<void> _chooseToDraw(BuildContext context, FarmMap map) async {
+    final item = await showFormDialog<MapItem>(
+      context,
+      builder: (_) => _DrawWhichDialog(map: map),
+    );
+    if (item == null || !context.mounted) return;
+    context.go(switch (item) {
+      PropertyItem(:final id) => mapLocation(propertyId: id, draw: true),
+      PaddockItem(:final id) => mapLocation(paddockId: id, draw: true),
+    });
   }
 
   List<Crumb> _crumbs(FarmMap? map) {
@@ -201,6 +321,16 @@ class _MapPageState extends State<MapPage> {
             overflow: TextOverflow.ellipsis,
           ),
           path: mapLocation(paddockId: id),
+        ),
+      if (_drawing)
+        Crumb(
+          icon: Icons.draw_outlined,
+          label: const Text('Boundary'),
+          path: mapLocation(
+            propertyId: widget.paddockId == null ? propertyId : null,
+            paddockId: widget.paddockId,
+            draw: true,
+          ),
         ),
     ];
   }
@@ -233,12 +363,30 @@ class _MapPageState extends State<MapPage> {
       ],
     );
 
-    final details = MapDetails(
-      map: map,
-      chosen: chosen,
-      dense: !wide,
-      onChoose: _choose,
-    );
+    final draft = _draft;
+    final Widget details;
+    if (_drawing && draft != null) {
+      final paddock = map.paddock(widget.paddockId);
+      details = DrawPanel(
+        draft: draft,
+        name: paddock?.name ?? map.property(widget.propertyId)?.name ?? '',
+        unit: _repository!.settings.areaUnit,
+        hectaresNow: paddock?.row.hectares,
+        onCancel: _cancelDrawing,
+        onSave: _saving ? null : _save,
+      );
+    } else {
+      details = MapDetails(
+        map: map,
+        chosen: chosen,
+        dense: !wide,
+        onChoose: _choose,
+        onDraw: (item) => context.go(switch (item) {
+          PropertyItem(:final id) => mapLocation(propertyId: id, draw: true),
+          PaddockItem(:final id) => mapLocation(paddockId: id, draw: true),
+        }),
+      );
+    }
 
     if (wide) {
       return Row(
@@ -258,16 +406,14 @@ class _MapPageState extends State<MapPage> {
       children: [
         Expanded(child: view),
         if (chosen != null)
-          LayoutBuilder(
-            builder: (context, _) => ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.4,
-              ),
-              child: Material(
-                elevation: 3,
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                child: details,
-              ),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+            ),
+            child: Material(
+              elevation: 3,
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              child: details,
             ),
           ),
       ],
@@ -278,86 +424,115 @@ class _MapPageState extends State<MapPage> {
     final theme = Theme.of(context);
     final palette = _Palette(theme, base);
     final chosen = _chosen;
+    final draft = _drawing ? _draft : null;
 
-    return FlutterMap(
+    final shapes = [
+      for (final property in map.properties)
+        if (property.shape case final shape?
+            when draft == null || property.item != chosen)
+          palette.property(
+            shape.corners,
+            item: property.item,
+            chosen: property.item == chosen,
+            guide: draft != null,
+          ),
+      for (final paddock in map.paddocks)
+        if (paddock.shape case final shape?
+            when draft == null || paddock.item != chosen)
+          palette.paddock(
+            shape.corners,
+            item: paddock.item,
+            chosen: paddock.item == chosen,
+            empty: paddock.summary.isEmpty,
+            label: '${paddock.name}\n${paddock.head} head',
+            guide: draft != null,
+          ),
+    ];
+
+    final flutterMap = FlutterMap(
       mapController: _camera,
       options: MapOptions(
         initialCameraFit: _fit(_focus(map)),
         minZoom: 3,
         maxZoom: 21,
         backgroundColor: palette.background,
-        interactionOptions: const InteractionOptions(
-          // North stays up, as a farm map is read.
-          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+        interactionOptions: InteractionOptions(
+          // North stays up, as a farm map is read. While drawing, a second
+          // tap is another corner rather than a zoom.
+          flags: draft == null
+              ? InteractiveFlag.all & ~InteractiveFlag.rotate
+              : InteractiveFlag.all &
+                    ~InteractiveFlag.rotate &
+                    ~InteractiveFlag.doubleTapZoom &
+                    ~InteractiveFlag.doubleTapDragZoom,
         ),
-        onTap: (_, _) => _tap(null),
+        onTap: (_, at) => _drawing ? _draft?.add(at) : _tap(null),
         onMapReady: () => _ready = true,
       ),
       children: [
         if (widget.services.tiles) base.layer(),
-        MouseRegion(
-          hitTestBehavior: HitTestBehavior.deferToChild,
-          cursor: SystemMouseCursors.click,
-          onHover: (event) => _hovered.value = switch (_hits.value) {
-            LayerHitResult(:final hitValues) when hitValues.isNotEmpty => (
-              item: hitValues.first,
-              at: event.localPosition,
-            ),
-            _ => null,
-          },
-          onExit: (_) => _hovered.value = null,
-          child: GestureDetector(
-            onTap: () => _tap(_hits.value?.hitValues.firstOrNull),
-            child: PolygonLayer<MapItem>(
-              hitNotifier: _hits,
-              polygons: [
-                for (final property in map.properties)
-                  if (property.shape case final shape?)
-                    palette.property(
-                      shape.corners,
-                      item: property.item,
-                      chosen: property.item == chosen,
-                    ),
-                for (final paddock in map.paddocks)
-                  if (paddock.shape case final shape?)
-                    palette.paddock(
-                      shape.corners,
-                      item: paddock.item,
-                      chosen: paddock.item == chosen,
-                      empty: paddock.summary.isEmpty,
-                      label: '${paddock.name}\n${paddock.head} head',
-                    ),
-              ],
+        if (draft != null)
+          PolygonLayer<MapItem>(polygons: shapes)
+        else
+          MouseRegion(
+            hitTestBehavior: HitTestBehavior.deferToChild,
+            cursor: SystemMouseCursors.click,
+            onHover: (event) => _hovered.value = switch (_hits.value) {
+              LayerHitResult(:final hitValues) when hitValues.isNotEmpty => (
+                item: hitValues.first,
+                at: event.localPosition,
+              ),
+              _ => null,
+            },
+            onExit: (_) => _hovered.value = null,
+            child: GestureDetector(
+              onTap: () => _tap(_hits.value?.hitValues.firstOrNull),
+              child: PolygonLayer<MapItem>(
+                hitNotifier: _hits,
+                polygons: shapes,
+              ),
             ),
           ),
-        ),
-        MarkerLayer(
-          markers: [
-            for (final property in map.properties)
-              if (property.extent case final extent?)
-                Marker(
-                  point: LatLng(extent.north, extent.center.longitude),
-                  width: 280,
-                  height: 44,
-                  // Above its north edge, clear of its paddocks' labels.
-                  alignment: Alignment.topCenter,
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: _PropertyLabel(
-                      property: property,
-                      chosen: property.item == chosen,
-                      onTap: () => _tap(property.item),
-                      onHover: (at) => _hovered.value = at == null
-                          ? null
-                          : (item: property.item, at: at),
+        if (draft != null)
+          Positioned.fill(
+            child: ListenableBuilder(
+              listenable: draft,
+              builder: (context, _) =>
+                  Stack(children: draftLayers(draft, theme.colorScheme, base)),
+            ),
+          )
+        else
+          MarkerLayer(
+            markers: [
+              for (final property in map.properties)
+                if (property.extent case final extent?)
+                  Marker(
+                    point: LatLng(extent.north, extent.center.longitude),
+                    width: 280,
+                    height: 44,
+                    // Above its north edge, clear of its paddocks' labels.
+                    alignment: Alignment.topCenter,
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: _PropertyLabel(
+                        property: property,
+                        chosen: property.item == chosen,
+                        onTap: () => _tap(property.item),
+                        onHover: (at) => _hovered.value = at == null
+                            ? null
+                            : (item: property.item, at: at),
+                      ),
                     ),
                   ),
-                ),
-          ],
-        ),
+            ],
+          ),
         if (widget.services.tiles) base.attribution(),
       ],
     );
+
+    return draft == null
+        ? flutterMap
+        : MouseRegion(cursor: SystemMouseCursors.precise, child: flutterMap);
   }
 }
 
@@ -396,14 +571,20 @@ class _Palette {
   final Color fill;
   final TextStyle labelStyle;
 
+  /// A shape beside the one being drawn, faint, to draw against.
+  Color _guide(Color color) => color.withValues(alpha: 0.6);
+
   Polygon<MapItem> property(
     List<LatLng> corners, {
     required MapItem item,
     required bool chosen,
+    bool guide = false,
   }) => Polygon(
     points: corners,
-    color: fill.withValues(alpha: chosen ? 0.16 : 0.06),
-    borderColor: chosen ? chosenLine : line,
+    color: guide
+        ? Colors.transparent
+        : fill.withValues(alpha: chosen ? 0.16 : 0.06),
+    borderColor: guide ? _guide(line) : (chosen ? chosenLine : line),
     borderStrokeWidth: chosen ? 4 : 3,
     pattern: StrokePattern.dashed(segments: const [12, 8]),
     hitValue: item,
@@ -415,12 +596,15 @@ class _Palette {
     required bool chosen,
     required bool empty,
     required String label,
+    bool guide = false,
   }) => Polygon(
     points: corners,
-    color: fill.withValues(alpha: (empty ? 0.12 : 0.35) + (chosen ? 0.2 : 0)),
-    borderColor: chosen ? chosenLine : line,
+    color: guide
+        ? Colors.transparent
+        : fill.withValues(alpha: (empty ? 0.12 : 0.35) + (chosen ? 0.2 : 0)),
+    borderColor: guide ? _guide(line) : (chosen ? chosenLine : line),
     borderStrokeWidth: chosen ? 4 : 2,
-    label: label,
+    label: guide ? null : label,
     labelStyle: labelStyle,
     labelPlacementCalculator: const PolygonLabelPlacementCalculator.polylabel(),
     hitValue: item,
@@ -593,6 +777,55 @@ class _MapControls extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Which property or paddock to draw, from all of them.
+class _DrawWhichDialog extends StatefulWidget {
+  const _DrawWhichDialog({required this.map});
+
+  final FarmMap map;
+
+  @override
+  State<_DrawWhichDialog> createState() => _DrawWhichDialogState();
+}
+
+class _DrawWhichDialogState extends State<_DrawWhichDialog> {
+  MapItem? _item;
+
+  @override
+  Widget build(BuildContext context) {
+    final map = widget.map;
+    return FormDialog(
+      title: 'Draw a boundary',
+      actionLabel: 'Draw',
+      onAction: () => Navigator.of(context).pop(_item),
+      blocker: _item == null ? 'Choose a property or paddock' : null,
+      children: [
+        SearchPicker<MapItem>(
+          label: 'Property or paddock',
+          emptyHint: 'No properties yet',
+          value: _item,
+          onChanged: (item) => setState(() => _item = item),
+          entries: [
+            for (final property in map.properties) ...[
+              SearchEntry(
+                property.item,
+                property.name,
+                icon: const Icon(Icons.home_work_outlined),
+                alsoFoundBy: property.row.pic,
+              ),
+              for (final paddock in property.paddocks)
+                SearchEntry(
+                  paddock.item,
+                  '${paddock.name} (${property.name})',
+                  icon: const Icon(Icons.grass),
+                ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 }

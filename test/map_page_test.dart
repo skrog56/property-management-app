@@ -9,6 +9,7 @@ import 'package:property_management_app/data/app_database.dart';
 import 'package:property_management_app/data/boundary.dart';
 import 'package:property_management_app/data/livestock_repository.dart';
 import 'package:property_management_app/data/tables.dart';
+import 'package:property_management_app/features/map/boundary_draft.dart';
 import 'package:property_management_app/features/map/farm_map.dart';
 import 'package:property_management_app/features/map/map_panel.dart';
 import 'package:property_management_app/features/map/map_tiles.dart';
@@ -208,7 +209,10 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(of: card, matching: find.text('40 Calves (Beef) · under 6 months')),
+      find.descendant(
+        of: card,
+        matching: find.text('40 Calves (Beef) · under 6 months'),
+      ),
       findsOneWidget,
     );
 
@@ -232,7 +236,7 @@ void main() {
     expect(location(router), paddockPath(property, northFlat));
   });
 
-  testPage('a drawn paddock offers Show on map, and an undrawn one not', (
+  testPage('a drawn paddock offers Show on map, and an undrawn one Draw', (
     tester,
   ) async {
     final router = await pumpRouted(
@@ -241,6 +245,9 @@ void main() {
       location: paddockPath(property, houseYards),
     );
     expect(find.text('Show on map'), findsNothing);
+    await tester.tap(find.text('Draw on map'));
+    await settle(tester);
+    expect(location(router), '/map?paddock=$houseYards&draw=1');
 
     router.go(paddockPath(property, northFlat));
     await settle(tester);
@@ -299,5 +306,314 @@ void main() {
     expect(after.boundary, isNull);
     expect(after.hectares, hectares);
     expect(find.textContaining('Not on the map yet'), findsOneWidget);
+  });
+
+  group('Drawing', () {
+    /// [dx], [dy] from the middle of the map.
+    Offset at(WidgetTester tester, double dx, double dy) =>
+        tester.getCenter(find.byType(FlutterMap)) + Offset(dx, dy);
+
+    Future<void> tapMap(WidgetTester tester, double dx, double dy) async {
+      await tester.tapAt(at(tester, dx, dy));
+      await drain(tester);
+    }
+
+    FilledButton save(WidgetTester tester) =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'));
+
+    Future<Paddock> yards() async =>
+        (await repo.paddocksIn(property)).firstWhere((p) => p.id == houseYards);
+
+    test(
+      'a draft adds after the chosen corner, and undoes a step at a time',
+      () {
+        final draft = BoundaryDraft();
+        addTearDown(draft.dispose);
+        const a = LatLng(-26, 148), b = LatLng(-26, 148.1);
+        const c = LatLng(-26.1, 148.1), d = LatLng(-26.1, 148);
+
+        draft
+          ..add(a)
+          ..add(b)
+          ..add(d);
+        expect(draft.fault, isNull);
+        draft
+          ..select(1)
+          ..add(c);
+        expect(draft.corners, [a, b, c, d]);
+        expect(draft.selected, 2);
+
+        draft.undo();
+        expect(draft.corners, [a, b, d]);
+        expect(draft.selected, 1);
+
+        draft.removeSelected();
+        expect(draft.corners, [a, d]);
+        expect(draft.fault, RingFault.tooFewCorners);
+
+        draft
+          ..startMove(0)
+          ..move(0, b)
+          ..move(0, c);
+        expect(draft.corners, [c, d]);
+        draft.undo();
+        expect(draft.corners, [a, d], reason: 'a whole drag is one step');
+
+        draft.clear();
+        expect(draft.corners, isEmpty);
+        draft.undo();
+        expect(draft.corners, [a, d]);
+      },
+    );
+
+    for (final width in [360.0, 1300.0]) {
+      testPage(
+        'three taps make a boundary, saved with its area, at $width dp',
+        (tester) async {
+          final router = await pumpRouted(
+            tester,
+            repository: repo,
+            location: '/map?paddock=$houseYards&draw=1',
+            width: width,
+          );
+
+          expect(find.text('Boundary of House Yards'), findsOneWidget);
+          expect(find.text('Add at least three corners'), findsOneWidget);
+          expect(save(tester).onPressed, isNull);
+
+          await tapMap(tester, -60, -60);
+          await tapMap(tester, 60, -60);
+          expect(find.bySemanticsLabel('Corner 2'), findsOneWidget);
+          expect(find.text('Add at least three corners'), findsOneWidget);
+          await tapMap(tester, 0, 60);
+
+          expect(find.text('Add at least three corners'), findsNothing);
+          expect(
+            find.textContaining('Saving sets its area to'),
+            findsOneWidget,
+          );
+          expect(find.textContaining('(now 5.0 ha)'), findsOneWidget);
+
+          await tester.ensureVisible(find.text('Save'));
+          await tester.tap(find.text('Save'));
+          await settle(tester);
+
+          final saved = await yards();
+          expect(saved.boundary, isNotNull);
+          expect(saved.shape!.corners, hasLength(3));
+          expect(saved.hectares, isNot(5.0));
+          expect(location(router), '/map?paddock=$houseYards');
+          expect(find.text('Redraw boundary'), findsOneWidget);
+        },
+      );
+    }
+
+    testPage('edges that cross stop it being saved', (tester) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$houseYards&draw=1',
+        width: 1300,
+      );
+
+      await tapMap(tester, -60, -60);
+      await tapMap(tester, 60, 60);
+      await tapMap(tester, 60, -60);
+      await tapMap(tester, -60, 60);
+
+      expect(find.text('Two of its edges cross'), findsOneWidget);
+      expect(save(tester).onPressed, isNull);
+      expect(find.textContaining('Saving sets'), findsNothing);
+
+      await tester.tap(find.text('Undo'));
+      await drain(tester);
+      expect(find.text('Two of its edges cross'), findsNothing);
+      expect(save(tester).onPressed, isNotNull);
+    });
+
+    testPage('a corner chosen by a tap is the one Delete corner removes', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$houseYards&draw=1',
+        width: 1300,
+      );
+      await tapMap(tester, -60, -60);
+      await tapMap(tester, 60, -60);
+      await tapMap(tester, 60, 60);
+      await tapMap(tester, -60, 60);
+
+      await tester.tap(find.bySemanticsLabel('Corner 1'));
+      await drain(tester);
+      await tester.tap(find.text('Delete corner'));
+      await drain(tester);
+
+      expect(find.bySemanticsLabel('Corner 4'), findsNothing);
+      // What is left is the triangle without the first corner.
+      expect(find.text('Add at least three corners'), findsNothing);
+    });
+
+    testPage('dragging a corner moves it, and the map stays put', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$houseYards&draw=1',
+        width: 1300,
+      );
+      await tapMap(tester, -60, -60);
+      await tapMap(tester, 60, -60);
+      await tapMap(tester, 0, 60);
+      final before = tester.getCenter(find.bySemanticsLabel('Corner 3'));
+      final area = tester.widget<Text>(find.textContaining('Saving sets')).data;
+
+      await tester.drag(find.bySemanticsLabel('Corner 3'), const Offset(0, 80));
+      await drain(tester);
+
+      expect(
+        tester.getCenter(find.bySemanticsLabel('Corner 3')),
+        offsetMoreOrLessEquals(before + const Offset(0, 80), epsilon: 0.01),
+      );
+      expect(
+        tester.getCenter(find.bySemanticsLabel('Corner 1')),
+        offsetMoreOrLessEquals(at(tester, -60, -60), epsilon: 0.01),
+      );
+      expect(
+        tester.widget<Text>(find.textContaining('Saving sets')).data,
+        isNot(area),
+      );
+      expect(find.bySemanticsLabel('Corner 4'), findsNothing);
+    });
+
+    testPage('dragging the dot between two corners adds one', (tester) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$houseYards&draw=1',
+        width: 1300,
+      );
+      await tapMap(tester, -60, -60);
+      await tapMap(tester, 60, -60);
+      await tapMap(tester, 0, 60);
+
+      final edge = find.bySemanticsLabel('Drag to add a corner').first;
+      await tester.drag(edge, const Offset(0, -40));
+      await drain(tester);
+
+      expect(find.bySemanticsLabel('Corner 4'), findsOneWidget);
+      expect(
+        tester.getCenter(find.bySemanticsLabel('Corner 2')),
+        offsetMoreOrLessEquals(at(tester, 0, -100), epsilon: 0.01),
+      );
+    });
+
+    testPage('redrawing starts from the boundary as it stands', (tester) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat&draw=1',
+        width: 1300,
+      );
+
+      expect(find.bySemanticsLabel('Corner 4'), findsOneWidget);
+      // Unchanged, so saving would leave its area as it is.
+      expect(find.textContaining('Saving sets'), findsNothing);
+      expect(find.textContaining('Area '), findsOneWidget);
+      // Nothing to discard yet.
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect(find.text('Discard this boundary?'), findsNothing);
+      expect(find.text('Open paddock'), findsOneWidget);
+    });
+
+    testPage('Cancel asks before discarding what is drawn', (tester) async {
+      final router = await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$houseYards&draw=1',
+        width: 1300,
+      );
+      await tapMap(tester, -60, -60);
+
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect(find.text('Discard this boundary?'), findsOneWidget);
+      await tester.tap(find.text('Keep drawing'));
+      await settle(tester);
+      expect(find.bySemanticsLabel('Corner 1'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      await tester.tap(find.text('Discard'));
+      await settle(tester);
+
+      expect(location(router), '/map?paddock=$houseYards');
+      expect((await yards()).boundary, isNull);
+    });
+
+    testPage('a crumb asks too', (tester) async {
+      final router = await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$houseYards&draw=1',
+        width: 1300,
+      );
+      await tapMap(tester, -60, -60);
+
+      await tester.tap(
+        find.descendant(of: find.byType(AppBar), matching: find.text('Map')),
+      );
+      await settle(tester);
+      expect(find.text('Discard this boundary?'), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await settle(tester);
+
+      expect(location(router), '/map');
+    });
+
+    testPage("the bar's Draw finds a paddock by name and draws it", (
+      tester,
+    ) async {
+      final router = await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map',
+        width: 1300,
+      );
+
+      await tester.tap(find.widgetWithText(TextButton, 'Draw'));
+      await settle(tester);
+      expect(find.text('Choose a property or paddock'), findsOneWidget);
+
+      final field = find.widgetWithText(TextField, 'Property or paddock');
+      await tester.tap(field);
+      await drain(tester);
+      await tester.enterText(field, 'yards');
+      await drain(tester);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await drain(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Draw'));
+      await settle(tester);
+
+      expect(location(router), '/map?paddock=$houseYards&draw=1');
+      expect(find.text('Boundary of House Yards'), findsOneWidget);
+    });
+
+    testPage('a chosen paddock offers to redraw it', (tester) async {
+      final router = await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 360,
+      );
+
+      await tester.tap(find.text('Redraw boundary'));
+      await settle(tester);
+
+      expect(location(router), '/map?paddock=$northFlat&draw=1');
+    });
   });
 }

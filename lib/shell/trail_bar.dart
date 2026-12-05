@@ -36,11 +36,15 @@ class BarAction {
 /// link. A compact bar shows only the page, with a back arrow below the top of
 /// a destination, and its [actions] as icons alone.
 class TrailBar extends StatelessWidget implements PreferredSizeWidget {
-  TrailBar(this.crumbs, {super.key, this.actions = const []})
+  TrailBar(this.crumbs, {super.key, this.actions = const [], this.mayLeave})
     : assert(crumbs.isNotEmpty);
 
   final List<Crumb> crumbs;
   final List<BarAction> actions;
+
+  /// Asked before a crumb or the back arrow leaves the page, which stays if
+  /// it answers false: a page with work unsaved asks whether to drop it.
+  final Future<bool> Function()? mayLeave;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -55,7 +59,7 @@ class TrailBar extends StatelessWidget implements PreferredSizeWidget {
             // The first crumb's inset makes up the rest, so its icon starts
             // where a compact bar's does.
             titleSpacing: 16 - _inset.left,
-            title: _Trail(crumbs),
+            title: _Trail(crumbs, go: (path) => _go(context, path)),
             actions: [
               for (final action in actions)
                 Padding(
@@ -89,8 +93,15 @@ class TrailBar extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
+  Future<void> _go(BuildContext context, String path) async {
+    if (await mayLeave?.call() ?? true) {
+      if (context.mounted) context.go(path);
+    }
+  }
+
   /// A deep link arrives with nothing beneath it to pop back to.
-  void _up(BuildContext context) {
+  Future<void> _up(BuildContext context) async {
+    if (!(await mayLeave?.call() ?? true) || !context.mounted) return;
     if (context.canPop()) {
       context.pop();
     } else {
@@ -104,9 +115,10 @@ class TrailBar extends StatelessWidget implements PreferredSizeWidget {
 const _inset = EdgeInsets.symmetric(horizontal: 8);
 
 class _Trail extends StatelessWidget {
-  const _Trail(this.crumbs);
+  const _Trail(this.crumbs, {required this.go});
 
   final List<Crumb> crumbs;
+  final ValueChanged<String> go;
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +138,7 @@ class _Trail extends StatelessWidget {
           if (i < crumbs.length - 1)
             TextButton(
               style: linkStyle,
-              onPressed: () => context.go(crumb.path),
+              onPressed: () => go(crumb.path),
               child: _CrumbContent(crumb),
             )
           else

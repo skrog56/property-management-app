@@ -141,15 +141,14 @@ class _PaddockGrid extends StatelessWidget {
                           color: theme.colorScheme.onPrimaryContainer,
                         ),
                       ),
-                trailing: onMap
-                    ? IconButton(
-                        tooltip: 'Show on map',
-                        color: theme.colorScheme.onPrimaryContainer,
-                        onPressed: () =>
-                            context.go(mapLocation(propertyId: property.id)),
-                        icon: const Icon(Icons.map_outlined),
-                      )
-                    : null,
+                trailing: IconButton(
+                  tooltip: onMap ? 'Show on map' : 'Draw on map',
+                  color: theme.colorScheme.onPrimaryContainer,
+                  onPressed: () => context.go(
+                    mapLocation(propertyId: property.id, draw: !onMap),
+                  ),
+                  icon: Icon(onMap ? Icons.map_outlined : Icons.draw_outlined),
+                ),
               ),
             ),
             const SizedBox(height: 12),

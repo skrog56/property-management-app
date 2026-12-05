@@ -73,7 +73,8 @@ lib/
                unchosen with one tap where nothing is a choice too, and TrailBar, every
                page's bar: the Crumbs from Home to the page, each led by
                its icon, or on a phone the page alone, and its BarActions,
-               labelled, or on a phone icons alone; KeptTab, a tab that
+               labelled, or on a phone icons alone, and mayLeave, asked
+               before its crumbs or back arrow leave unsaved work; KeptTab, a tab that
                keeps its state while another is shown
   data/        Drift schema, repository, platform-specific connection
   features/
@@ -84,8 +85,10 @@ lib/
     map/              Every drawn property and paddock over satellite or
                       streets tiles (MapBase, the one place they're defined),
                       chosen by tap or `?property=` / `?paddock=` on its
-                      URL; MapServices, all it reaches outside the app for,
-                      which tests replace (`MapServices.offline`)
+                      URL, and `&draw=1` while its boundary is drawn
+                      (BoundaryDraft, the corners and their undo); MapServices,
+                      all it reaches outside the app for, which tests replace
+                      (`MapServices.offline`)
     transfers/        The movement form — one dialog, four kinds — which a
                       mob's Record death and ready-to-sell shortcuts open
                       locked to one job

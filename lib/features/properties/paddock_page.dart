@@ -173,8 +173,10 @@ class _PaddockDetail extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (paddock.boundary != null)
-                            _ShowOnMap(mapLocation(paddockId: paddock.id)),
+                          _MapLink(
+                            paddockId: paddock.id,
+                            drawn: paddock.boundary != null,
+                          ),
                         ],
                       ),
                     ),
@@ -583,11 +585,13 @@ class _TagChipsState extends State<_TagChips> {
   }
 }
 
-/// A link from a header card to the map, in the card's own colours.
-class _ShowOnMap extends StatelessWidget {
-  const _ShowOnMap(this.location);
+/// A link from a header card to the paddock on the map, or to drawing it
+/// there, in the card's own colours.
+class _MapLink extends StatelessWidget {
+  const _MapLink({required this.paddockId, required this.drawn});
 
-  final String location;
+  final String paddockId;
+  final bool drawn;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -598,9 +602,10 @@ class _ShowOnMap extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         visualDensity: VisualDensity.compact,
       ),
-      onPressed: () => context.go(location),
-      icon: const Icon(Icons.map_outlined),
-      label: const Text('Show on map'),
+      onPressed: () =>
+          context.go(mapLocation(paddockId: paddockId, draw: !drawn)),
+      icon: Icon(drawn ? Icons.map_outlined : Icons.draw_outlined),
+      label: Text(drawn ? 'Show on map' : 'Draw on map'),
     ),
   );
 }

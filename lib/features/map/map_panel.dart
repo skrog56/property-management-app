@@ -18,12 +18,16 @@ class MapDetails extends StatelessWidget {
     required this.map,
     required this.chosen,
     required this.onChoose,
+    required this.onDraw,
     this.dense = false,
   });
 
   final FarmMap map;
   final MapItem? chosen;
   final ValueChanged<MapItem?> onChoose;
+
+  /// Starts drawing the boundary of a property or paddock.
+  final ValueChanged<MapItem> onDraw;
 
   /// Docked under the map on a narrow window, where it has to stay short.
   final bool dense;
@@ -40,6 +44,7 @@ class MapDetails extends StatelessWidget {
             unit: settings.areaUnit,
             dense: dense,
             onChoose: onChoose,
+            onDraw: () => onDraw(paddock.item),
           ),
           null => _Gone(onChoose: onChoose),
         },
@@ -49,6 +54,7 @@ class MapDetails extends StatelessWidget {
             unit: settings.areaUnit,
             dense: dense,
             onChoose: onChoose,
+            onDraw: () => onDraw(property.item),
           ),
           null => _Gone(onChoose: onChoose),
         },
@@ -69,12 +75,14 @@ class _PaddockDetails extends StatelessWidget {
     required this.unit,
     required this.dense,
     required this.onChoose,
+    required this.onDraw,
   });
 
   final MappedPaddock paddock;
   final AreaUnit unit;
   final bool dense;
   final ValueChanged<MapItem?> onChoose;
+  final VoidCallback onDraw;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +99,7 @@ class _PaddockDetails extends StatelessWidget {
       dense: dense,
       onClose: () => onChoose(null),
       notDrawn: paddock.shape == null,
+      onDraw: onDraw,
       onRemoveBoundary: paddock.shape == null
           ? null
           : () => _removeBoundary(
@@ -138,12 +147,14 @@ class _PropertyDetails extends StatelessWidget {
     required this.unit,
     required this.dense,
     required this.onChoose,
+    required this.onDraw,
   });
 
   final MappedProperty property;
   final AreaUnit unit;
   final bool dense;
   final ValueChanged<MapItem?> onChoose;
+  final VoidCallback onDraw;
 
   @override
   Widget build(BuildContext context) {
@@ -161,6 +172,7 @@ class _PropertyDetails extends StatelessWidget {
       dense: dense,
       onClose: () => onChoose(null),
       notDrawn: property.shape == null,
+      onDraw: onDraw,
       onRemoveBoundary: property.shape == null
           ? null
           : () => _removeBoundary(
@@ -202,6 +214,7 @@ class _Details extends StatelessWidget {
     required this.dense,
     required this.onClose,
     required this.notDrawn,
+    required this.onDraw,
     required this.onRemoveBoundary,
     required this.open,
     required this.children,
@@ -216,6 +229,7 @@ class _Details extends StatelessWidget {
   final bool dense;
   final VoidCallback onClose;
   final bool notDrawn;
+  final VoidCallback onDraw;
   final VoidCallback? onRemoveBoundary;
   final Widget open;
   final List<Widget> children;
@@ -295,9 +309,17 @@ class _Details extends StatelessWidget {
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(0, 12, 8, 8),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: open,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              open,
+              OutlinedButton.icon(
+                onPressed: onDraw,
+                icon: const Icon(Icons.draw_outlined),
+                label: Text(notDrawn ? 'Draw boundary' : 'Redraw boundary'),
+              ),
+            ],
           ),
         ),
         const Divider(),

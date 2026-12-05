@@ -51,6 +51,17 @@ same commit — a deliberate act, never a side effect of another change.
   - A property or paddock that is drawn has *Show on map* on its page.
   - The map needs a connection for its imagery. Areas already seen may still
     show without one.
+- **Drawing boundaries.** A property or paddock is drawn on the map,
+  corner by corner, from *Draw* in the map's bar, *Draw boundary* or *Redraw
+  boundary* beside its details, or *Draw on map* on its page while it has
+  none.
+  - A tap on the map adds a corner after the chosen one. A corner is chosen
+    by a tap and moved by a drag, and a dot between two corners drags out a
+    new one. *Undo*, *Delete corner* and *Clear* sit beside the area so far.
+  - Saving needs at least three corners and edges that don't cross.
+  - **A paddock's area comes from its boundary**: saving one sets the area,
+    and says beforehand what it will be. A property's area is its boundary's.
+  - Cancel, back or a crumb asks before discarding what is drawn.
 - **Export.** Settings has two tabs, *Settings* and *Data*, and *Data*
   saves the farm's records as a PDF report, an Excel workbook, CSV or a JSON
   backup, starting on PDF. *Export* in the bar on Home and Activity opens it.
