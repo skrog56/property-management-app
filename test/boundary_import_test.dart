@@ -281,7 +281,8 @@ void main() {
       final properties = await repo.properties();
       expect(properties.single.boundary, isNotNull);
 
-      expect(location(router), '/map?property=$property');
+      expect(location(router), '/map');
+      expect(find.text('Riverbend Downs'), findsWidgets);
     });
 
     testPage('two shapes for one paddock stop it', (tester) async {

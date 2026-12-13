@@ -17,6 +17,7 @@ import 'package:property_management_app/features/map/boundary_draft.dart';
 import 'package:property_management_app/features/map/boundary_editor.dart';
 import 'package:property_management_app/features/map/colour_by.dart';
 import 'package:property_management_app/features/map/farm_map.dart';
+import 'package:property_management_app/features/map/map_page.dart';
 import 'package:property_management_app/features/map/map_panel.dart';
 import 'package:property_management_app/features/map/map_services.dart';
 import 'package:property_management_app/features/map/map_tiles.dart';
@@ -92,6 +93,14 @@ void main() {
         camera.latLngToScreenOffset(at);
   }
 
+  /// What the map shows as chosen: the shape outlined thickest.
+  MapItem? chosenOn(WidgetTester tester) => tester
+      .widget<PolygonLayer<MapItem>>(find.byType(PolygonLayer<MapItem>))
+      .polygons
+      .where((p) => p.borderStrokeWidth == 4)
+      .singleOrNull
+      ?.hitValue;
+
   /// Inside the map's west edge, where the camera's margin leaves no shape,
   /// and above a sheet over the map.
   Offset offEveryShape(WidgetTester tester) => Offset(
@@ -164,17 +173,18 @@ void main() {
         await settle(tester);
       }
 
-      expect(location(router), '/map?paddock=$northFlat');
+      expect(chosenOn(tester), PaddockItem(northFlat));
+      expect(location(router), '/map');
       expect(find.text('Open paddock'), findsOneWidget);
       expect(find.textContaining('40 head'), findsWidgets);
       expect(find.text('Calves (Beef) · under 6 months'), findsOneWidget);
-      // The trail extends to it.
+      // The bar stays as it was: the map is one page, whatever it shows.
       expect(
         find.descendant(
           of: find.byType(AppBar),
           matching: find.text('North Flat'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
     });
   }
@@ -190,7 +200,8 @@ void main() {
     await tester.tapAt(onScreen(tester, propertyOnly));
     await settle(tester);
 
-    expect(location(router), '/map?property=$property');
+    expect(chosenOn(tester), PropertyItem(property));
+    expect(location(router), '/map');
     expect(find.text('Open property'), findsOneWidget);
     expect(find.text('PIC QABC1234'), findsOneWidget);
   });
@@ -214,12 +225,50 @@ void main() {
     // The outline over its paddocks still lets a tap through to them.
     await tester.tapAt(onScreen(tester, northFlatMiddle));
     await settle(tester);
-    expect(location(router), '/map?paddock=$northFlat');
+    expect(chosenOn(tester), PaddockItem(northFlat));
+    expect(location(router), '/map');
     final chosen = tester
         .widget<PolygonLayer<MapItem>>(find.byType(PolygonLayer<MapItem>))
         .polygons
         .singleWhere((p) => p.hitValue == PaddockItem(northFlat));
     expect(chosen.borderColor, outline.polylines.single.color);
+  });
+
+  testPage('a link in chooses, then leaves the URL plain', (tester) async {
+    final router = await pumpRouted(
+      tester,
+      repository: repo,
+      location: '/map?paddock=$northFlat',
+      width: 1300,
+    );
+
+    expect(chosenOn(tester), PaddockItem(northFlat));
+    expect(location(router), '/map');
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('Map')),
+      findsOneWidget,
+    );
+
+    // Another link in, from another page, moves to what it names.
+    router.go('/map?property=$property');
+    await settle(tester);
+    expect(chosenOn(tester), PropertyItem(property));
+    expect(location(router), '/map');
+  });
+
+  testPage("back clears what is chosen before it leaves the map", (
+    tester,
+  ) async {
+    await pumpRouted(tester, repository: repo, location: '/map', width: 360);
+    await tester.tapAt(onScreen(tester, northFlatMiddle));
+    await settle(tester);
+    expect(chosenOn(tester), PaddockItem(northFlat));
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+
+    expect(chosenOn(tester), isNull);
+    expect(find.byType(MapPage), findsOneWidget);
   });
 
   testPage('a tap off every shape chooses nothing', (tester) async {
@@ -234,6 +283,7 @@ void main() {
     await tester.tapAt(offEveryShape(tester));
     await settle(tester);
 
+    expect(chosenOn(tester), isNull);
     expect(location(router), '/map');
     expect(find.text('Open paddock'), findsNothing);
   });
@@ -329,14 +379,16 @@ void main() {
     expect(find.text('Show on map'), findsNothing);
     await tester.tap(find.text('Draw on map'));
     await settle(tester);
-    expect(location(router), '/map?paddock=$houseYards&draw=1');
+    expect(find.text('Drawing House Yards'), findsOneWidget);
+    expect(location(router), '/map');
 
     router.go(paddockPath(property, northFlat));
     await settle(tester);
     await tester.tap(find.text('Show on map'));
     await settle(tester);
 
-    expect(location(router), '/map?paddock=$northFlat');
+    expect(chosenOn(tester), PaddockItem(northFlat));
+    expect(location(router), '/map');
   });
 
   testPage('a property with shapes offers Show on map', (tester) async {
@@ -349,7 +401,8 @@ void main() {
     await tester.tap(find.byTooltip('Show on map'));
     await settle(tester);
 
-    expect(location(router), '/map?property=$property');
+    expect(chosenOn(tester), PropertyItem(property));
+    expect(location(router), '/map');
   });
 
   testPage('switches to streets from Layers, and keeps it', (tester) async {
@@ -588,7 +641,8 @@ void main() {
 
       await tester.tap(result);
       await settle(tester);
-      expect(location(router), '/map?paddock=$northFlat');
+      expect(chosenOn(tester), PaddockItem(northFlat));
+      expect(location(router), '/map');
       // The property's label on the map reads the same; the result is gone.
       expect(result, findsNothing);
     });
@@ -729,6 +783,7 @@ void main() {
             await tester.tapAt(onScreen(tester, point));
             await drain(tester);
           }
+          expect(chosenOn(tester), isNull);
           expect(location(router), '/map');
           expect(
             reading(formatLength(Boundary.metresBetween(a, b))),
@@ -755,7 +810,8 @@ void main() {
           expect(panel, findsNothing);
           await tester.tapAt(onScreen(tester, a));
           await settle(tester);
-          expect(location(router), '/map?paddock=$northFlat');
+          expect(chosenOn(tester), PaddockItem(northFlat));
+          expect(location(router), '/map');
         },
       );
     }
@@ -914,7 +970,8 @@ void main() {
           expect(saved.boundary, isNotNull);
           expect(saved.shape!.corners, hasLength(3));
           expect(saved.hectares, isNot(5.0));
-          expect(location(router), '/map?paddock=$houseYards');
+          expect(chosenOn(tester), PaddockItem(houseYards));
+          expect(location(router), '/map');
           expect(find.text('Redraw boundary'), findsOneWidget);
         },
       );
@@ -992,13 +1049,14 @@ void main() {
         await tapAt(tester, clear[1]);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await settle(tester);
-        expect(location(router), contains('draw=1'), reason: 'two corners');
+        expect(find.byType(DrawBanner), findsOneWidget, reason: 'two corners');
 
         await tapAt(tester, clear[2]);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await settle(tester);
 
-        expect(location(router), '/map?paddock=$houseYards');
+        expect(chosenOn(tester), PaddockItem(houseYards));
+        expect(location(router), '/map');
         expect((await yards()).boundary, isNotNull);
       });
 
@@ -1141,7 +1199,8 @@ void main() {
 
       await tester.tap(find.text('Redraw boundary'));
       await settle(tester);
-      expect(location(router), '/map?paddock=$northFlat&draw=1');
+      expect(find.text('Drawing North Flat'), findsOneWidget);
+      expect(location(router), '/map');
       expect(find.text('Drawing North Flat'), findsOneWidget);
       expect(find.text('Find a paddock or place'), findsNothing);
       // The map is the same one, its camera where it was.
@@ -1245,7 +1304,8 @@ void main() {
       final widened = (await repo.properties()).single.shape!;
       expect(paddock.liesWithin(widened), isTrue);
       expect(_rectangle(0, 0, 0.02, 0.02).liesWithin(widened), isTrue);
-      expect(location(router), '/map?paddock=$houseYards');
+      expect(chosenOn(tester), PaddockItem(houseYards));
+      expect(location(router), '/map');
     });
 
     testPage("a paddock apart from its property can't widen it", (
@@ -1354,7 +1414,10 @@ void main() {
       await tester.tap(find.text('Discard'));
       await settle(tester);
 
-      expect(location(router), '/map?paddock=$houseYards');
+      // Back to its details, as it was before drawing.
+      expect(find.byType(DrawBanner), findsNothing);
+      expect(find.text('Draw boundary'), findsOneWidget);
+      expect(location(router), '/map');
       expect((await yards()).boundary, isNull);
     });
 
@@ -1368,14 +1431,14 @@ void main() {
       await tapMap(tester, -60, -60);
 
       await tester.tap(
-        find.descendant(of: find.byType(AppBar), matching: find.text('Map')),
+        find.descendant(of: find.byType(AppBar), matching: find.text('Home')),
       );
       await settle(tester);
       expect(find.text('Discard this boundary?'), findsOneWidget);
       await tester.tap(find.text('Discard'));
       await settle(tester);
 
-      expect(location(router), '/map');
+      expect(location(router), '/');
     });
 
     testPage("a corner put near a neighbour's edge goes onto it", (
@@ -1440,7 +1503,8 @@ void main() {
       expect(saved.liesWithin(_rectangle(0, 0, 0.02, 0.02)), isTrue);
       // Its point is cut off, so it has a flat top along North Flat.
       expect(saved.corners, hasLength(4));
-      expect(location(router), '/map?paddock=$houseYards');
+      expect(chosenOn(tester), PaddockItem(houseYards));
+      expect(location(router), '/map');
     });
 
     group('New paddock', () {
@@ -1456,16 +1520,9 @@ void main() {
 
         await tester.tap(find.widgetWithText(TextButton, 'New paddock'));
         await settle(tester);
-        expect(location(router), '/map?property=$property&draw=new');
         expect(find.text('Drawing a new paddock'), findsOneWidget);
+        expect(location(router), '/map');
         expect(find.text('New paddock in Riverbend Downs'), findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byType(AppBar),
-            matching: find.text('New paddock'),
-          ),
-          findsOneWidget,
-        );
 
         for (final corner in clear) {
           await tapAt(tester, corner);
@@ -1482,7 +1539,8 @@ void main() {
         )).singleWhere((p) => p.name == 'Lane');
         expect(lane.shape!.corners, hasLength(3));
         expect(lane.hectares, closeTo(lane.shape!.hectares, 1e-9));
-        expect(location(router), '/map?paddock=${lane.id}');
+        expect(chosenOn(tester), PaddockItem(lane.id));
+        expect(location(router), '/map');
       });
 
       testPage('names nothing until it fits', (tester) async {
@@ -1526,7 +1584,8 @@ void main() {
         await tester.tap(find.widgetWithText(TextButton, 'New paddock'));
         await settle(tester);
 
-        expect(location(router), '/map?property=$property&draw=new');
+        expect(find.text('Drawing a new paddock'), findsOneWidget);
+        expect(location(router), '/map');
       });
 
       testPage('with nothing chosen among several, asks which property', (
@@ -1554,7 +1613,8 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, 'Draw'));
         await settle(tester);
 
-        expect(location(router), '/map?property=$property&draw=new');
+        expect(find.text('Drawing a new paddock'), findsOneWidget);
+        expect(location(router), '/map');
       });
     });
 
@@ -1585,7 +1645,8 @@ void main() {
       await tester.tap(find.text('Redraw boundary'));
       await settle(tester);
 
-      expect(location(router), '/map?paddock=$northFlat&draw=1');
+      expect(find.text('Drawing North Flat'), findsOneWidget);
+      expect(location(router), '/map');
     });
   });
 }

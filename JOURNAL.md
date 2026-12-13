@@ -7,6 +7,43 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-13 — The map is one page
+
+### What prompted it
+
+The user, looking at the map's bar reading *Home › Map › Hell*: the map
+should keep its room, and needs no crumb or route for each property and
+paddock. Everything it does should be done on the map.
+
+### Done
+
+- **What is chosen, and whether it is drawn, is the page's own state**,
+  not `?paddock=` / `&draw=` in the URL. The bar stays *Home › Map*.
+- **Links in still work.** *Show on map* and *Draw on map* from a property
+  or paddock page still go to `/map?paddock=…` (with `&draw=1`). The page
+  takes that as where to start, then drops it from the URL with
+  `Router.neglect`, so the URL never names something no longer chosen and
+  no history entry is added.
+- **Back unwinds the map first**: drawing (asking if anything is unsaved),
+  then measuring, then what is chosen, before it leaves the map.
+
+### Decided, and why
+
+- **Links in were kept.** Pages outside the map have no other way to open
+  it at a paddock, and the routes cost nothing in the map's own space.
+- **A reload no longer returns to what was chosen.** That was the price of
+  a plain URL, and a map opened afresh fits everything anyway.
+- **Back on a phone clears before leaving**, as map apps do. Without it,
+  dropping the URL state would have made back leave the map from any
+  choice, where before it stepped back through them.
+
+### Open
+
+- The bar itself still takes a row. If the map needs that room too, its
+  actions could move onto the map and the bar go on narrow windows.
+
+---
+
 ## 2026-12-13 — Colour by: the map shows the farm
 
 ### What prompted it

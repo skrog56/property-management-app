@@ -67,10 +67,13 @@ same commit — a deliberate act, never a side effect of another change.
     uses the same sheet.
   - On a wide window, with nothing chosen, the panel lists every property and
     paddock and says which aren't drawn yet.
-  - What is chosen is in the URL, as `/map?paddock=…`, and the bar's trail
-    extends to it. Choosing from outside the map, by a link, a crumb or the
-    panel, goes to it if it is drawn, or to its property for a paddock not
-    yet drawn. Anything else leaves the map where it is.
+  - **The map is one page.** Choosing, drawing and measuring all happen on
+    it, and its bar stays *Home › Map* with nothing added for what is
+    chosen, so the map keeps its room. Choosing from the panel or the
+    search goes to it if it is drawn, or to its property for a paddock not
+    yet drawn. *Show on map* and *Draw on map* from another page open the
+    map at what they name. Back, on a phone, ends drawing or measuring, or
+    clears what is chosen, before it leaves the map.
   - A property or paddock that is drawn has *Show on map* on its page.
   - **Imagery already seen shows without a connection**, however long ago it
     was seen, except in a browser. While the map can't reach its imagery, a

@@ -129,19 +129,21 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// The map is ready for [_camera] to move it.
   bool _ready = false;
 
-  /// Set while the URL changes because something on the map itself was
-  /// tapped, which leaves the camera where it is.
-  bool _tapping = false;
+  /// What is chosen, and whether it is being drawn. Held here rather than in
+  /// the URL, which only carries a link from another page in.
+  MapItem? _chosen;
+  MapDraw? _draw;
 
-  MapItem? get _chosen => switch ((widget.paddockId, widget.propertyId)) {
-    (final id?, _) => PaddockItem(id),
-    (_, final id?) => PropertyItem(id),
-    _ => null,
-  };
+  static MapItem? _linked(MapPage page) =>
+      switch ((page.paddockId, page.propertyId)) {
+        (final id?, _) => PaddockItem(id),
+        (_, final id?) => PropertyItem(id),
+        _ => null,
+      };
 
   /// What is drawn: the chosen one's boundary, or a new paddock in the
   /// chosen property.
-  MapDraw? get _drawn => switch (widget.draw) {
+  MapDraw? get _drawn => switch (_draw) {
     MapDraw.boundary when _chosen != null => MapDraw.boundary,
     MapDraw.newPaddock when _chosen is PropertyItem => MapDraw.newPaddock,
     _ => null,
@@ -160,22 +162,51 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _chosen = _linked(widget);
+    _draw = widget.draw;
+    _forgetLink();
+  }
+
+  @override
   void didUpdateWidget(MapPage old) {
     super.didUpdateWidget(old);
-    final chosen = _chosen;
-    final before = switch ((old.paddockId, old.propertyId)) {
-      (final id?, _) => PaddockItem(id),
-      (_, final id?) => PropertyItem(id),
-      _ => null,
-    };
-    if (chosen != before && !_tapping) {
+    final linked = _linked(widget);
+    // Only a link in moves the map; the URL losing it after does not.
+    if (linked == null || (linked == _linked(old) && widget.draw == old.draw)) {
+      return;
+    }
+    _go(linked, draw: widget.draw, build: false);
+    _forgetLink();
+  }
+
+  /// Takes a link's choice out of the URL once it is followed, so the URL
+  /// doesn't go on naming what may no longer be chosen.
+  void _forgetLink() {
+    if (_linked(widget) == null && widget.draw == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Router.neglect(context, () => context.go(mapPath));
+    });
+  }
+
+  /// Chooses [item], and draws it while [draw], ending whatever drawing it
+  /// replaces. The camera goes to it unless [fit] is false, as for a tap on
+  /// the map, where it already is.
+  void _go(MapItem? item, {MapDraw? draw, bool fit = true, bool build = true}) {
+    final moved = item != _chosen;
+    void apply() {
+      final redraw = draw != _draw;
+      _chosen = item;
+      _draw = draw;
+      if (moved || redraw || !_drawing) _dropDraft();
+      if (_drawing) _endMeasure();
+    }
+
+    build ? setState(apply) : apply();
+    if (moved && fit) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _fitChosen());
     }
-    _tapping = false;
-    if (chosen != before || widget.draw != old.draw || !_drawing) {
-      _dropDraft();
-    }
-    if (_drawing) _endMeasure();
   }
 
   @override
@@ -236,19 +267,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
 
   /// Chooses [item] from a tap on the map, which leaves the camera alone.
   void _tap(MapItem? item) {
-    if (item == _chosen) return;
-    _tapping = true;
-    context.go(_locationOf(item));
+    if (item != _chosen) _go(item, fit: false);
   }
 
   /// Chooses [item] from outside the map, so the camera goes to it.
-  void _choose(MapItem? item) => context.go(_locationOf(item));
-
-  static String _locationOf(MapItem? item) => switch (item) {
-    PropertyItem(:final id) => mapLocation(propertyId: id),
-    PaddockItem(:final id) => mapLocation(paddockId: id),
-    null => mapPath,
-  };
+  void _choose(MapItem? item) => _go(item);
 
   /// A property's drawn paddocks, which its boundary must take in, in the
   /// order its draft holds them.
@@ -373,8 +396,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         );
         if (!mounted) return;
         // It is already in view, where it was drawn.
-        _tapping = true;
-        context.go(mapLocation(paddockId: created));
+        _go(PaddockItem(created), fit: false);
         return;
       case (_, PaddockItem(:final id)):
         final paddock = map.paddock(id);
@@ -662,7 +684,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
 
         final page = Scaffold(
           appBar: TrailBar(
-            [...widget.trail, ..._crumbs(map)],
+            widget.trail,
             actions: [
               if (!_drawing && map != null && map.properties.isNotEmpty)
                 BarAction(
@@ -703,22 +725,21 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           onKeyEvent: _drawKey,
           child: page,
         );
-        final draft = _draft;
-        if (!_drawing || draft == null) return keyed;
-        // The system's back, which the bar's own back arrow and crumbs ask
+        // The system's back undoes what the map is doing before it leaves:
+        // drawing, then measuring, then what is chosen. The bar's crumbs ask
         // through mayLeave.
-        return ListenableBuilder(
-          listenable: draft,
-          builder: (context, child) => PopScope(
-            canPop: !draft.changed,
-            onPopInvokedWithResult: (popped, _) async {
-              // Back ends drawing, and stays on the map.
-              if (!popped && await _mayStopDrawing() && mounted) {
-                _choose(_chosen);
-              }
-            },
-            child: child!,
-          ),
+        return PopScope(
+          canPop: !_drawing && _measure == null && _chosen == null,
+          onPopInvokedWithResult: (popped, _) async {
+            if (popped) return;
+            if (_drawing) {
+              if (await _mayStopDrawing() && mounted) _go(_chosen);
+            } else if (_measure != null) {
+              setState(_endMeasure);
+            } else {
+              _go(null, fit: false);
+            }
+          },
           child: keyed,
         );
       },
@@ -728,10 +749,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// Draws a new paddock in the property of what is chosen, or the only
   /// one, or else the one asked for.
   Future<void> _newPaddock(BuildContext context, FarmMap map) async {
-    final known =
-        map.paddock(widget.paddockId)?.property ??
-        map.property(widget.propertyId) ??
-        (map.properties.length == 1 ? map.properties.single : null);
+    final known = switch (_chosen) {
+      PaddockItem(:final id) => map.paddock(id)?.property,
+      PropertyItem(:final id) => map.property(id),
+      null => map.properties.length == 1 ? map.properties.single : null,
+    };
     final propertyId =
         known?.id ??
         await showFormDialog<String>(
@@ -739,8 +761,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           builder: (_) => _WhichPropertyDialog(map: map),
         );
     if (propertyId == null || !context.mounted) return;
-    setState(_endMeasure);
-    context.go(mapLocation(propertyId: propertyId, newPaddock: true));
+    _go(PropertyItem(propertyId), draw: MapDraw.newPaddock);
   }
 
   Future<void> _import(
@@ -753,8 +774,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       builder: (_) => ImportDialog(
         map: map,
         chooseFile: chooseFile,
-        propertyId:
-            map.paddock(widget.paddockId)?.property.id ?? widget.propertyId,
+        propertyId: switch (_chosen) {
+          PaddockItem(:final id) => map.paddock(id)?.property.id,
+          PropertyItem(:final id) => id,
+          null => null,
+        },
       ),
     );
     if (propertyId == null) return;
@@ -763,9 +787,8 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       (await _repository!.watchOverview().first).properties,
     );
     if (!context.mounted) return;
-    // Left to the fit below rather than the change of what is chosen.
-    _tapping = _chosen != PropertyItem(propertyId);
-    context.go(mapLocation(propertyId: propertyId));
+    // Left to the fit below, around what the stream may not have yet.
+    _go(PropertyItem(propertyId), fit: false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_ready) return;
       final bounds = fresh.property(propertyId)?.extent ?? fresh.extent;
@@ -773,54 +796,18 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     });
   }
 
-  List<Crumb> _crumbs(FarmMap? map) {
-    final paddock = map?.paddock(widget.paddockId);
-    final propertyId = paddock?.property.id ?? widget.propertyId;
-    final property = map?.property(propertyId);
-    return [
-      if (propertyId != null)
-        Crumb(
-          icon: Icons.home_work_outlined,
-          label: Text(
-            property?.name ?? 'Property',
-            overflow: TextOverflow.ellipsis,
-          ),
-          path: mapLocation(propertyId: propertyId),
-        ),
-      if (widget.paddockId case final id?)
-        Crumb(
-          icon: Icons.grass,
-          label: Text(
-            paddock?.name ?? 'Paddock',
-            overflow: TextOverflow.ellipsis,
-          ),
-          path: mapLocation(paddockId: id),
-        ),
-      if (_drawn == MapDraw.newPaddock)
-        Crumb(
-          icon: Icons.add,
-          label: const Text('New paddock'),
-          path: mapLocation(propertyId: propertyId, newPaddock: true),
-        )
-      else if (_drawing)
-        Crumb(
-          icon: Icons.draw_outlined,
-          label: const Text('Boundary'),
-          path: mapLocation(
-            propertyId: widget.paddockId == null ? propertyId : null,
-            paddockId: widget.paddockId,
-            draw: true,
-          ),
-        ),
-    ];
-  }
-
   Widget _layout(FarmMap map, MapBase base, {required bool wide}) {
     final chosen = _chosen;
     final draft = _drawing ? _draft : null;
     final colors = Theme.of(context).colorScheme;
-    final paddock = map.paddock(widget.paddockId);
-    final property = map.property(widget.propertyId);
+    final paddock = switch (chosen) {
+      PaddockItem(:final id) => map.paddock(id),
+      _ => null,
+    };
+    final property = switch (chosen) {
+      PropertyItem(:final id) => map.property(id),
+      _ => null,
+    };
     final name = paddock?.name ?? property?.name ?? '';
     final fresh = _drawn == MapDraw.newPaddock;
     final measure = _drawing ? null : _measure;
@@ -961,10 +948,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         chosen: chosen,
         dense: !wide,
         onChoose: _choose,
-        onDraw: (item) => context.go(switch (item) {
-          PropertyItem(:final id) => mapLocation(propertyId: id, draw: true),
-          PaddockItem(:final id) => mapLocation(paddockId: id, draw: true),
-        }),
+        onDraw: (item) => _go(item, draw: MapDraw.boundary),
       );
     }
 
