@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -14,12 +16,13 @@ import 'map_tiles.dart';
 /// a handle on each corner, and between each two a smaller one that drags a
 /// new corner out of the edge, light over imagery and dark over streets.
 /// Not [closed], it is a line from the first corner to the last, as a
-/// distance is measured.
+/// distance is measured. Closed, its area in [unit] sits inside it.
 List<Widget> draftLayers(
   BoundaryDraft draft,
   ColorScheme colors,
   MapBase base, {
   bool closed = true,
+  AreaUnit unit = AreaUnit.hectares,
 }) {
   final corners = draft.corners;
   final line = closed && draft.fault == RingFault.edgesCross
@@ -60,6 +63,7 @@ List<Widget> draftLayers(
       PolylineLayer(
         polylines: [Polyline(points: corners, color: line, strokeWidth: 3)],
       ),
+    ...?_areaLabel(draft, unit, base, closed: closed),
     MarkerLayer(
       markers: [
         for (var i = 0; i < edges; i++)
@@ -109,6 +113,92 @@ List<Widget> draftLayers(
       ],
     ),
   ];
+}
+
+/// Where the area reads: at the point deepest inside the shape, so a
+/// paddock bent round a creek still holds it. Not for edges that cross,
+/// which have no area to speak of.
+List<Widget>? _areaLabel(
+  BoundaryDraft draft,
+  AreaUnit unit,
+  MapBase base, {
+  required bool closed,
+}) {
+  final corners = draft.corners;
+  if (!closed || corners.length < 3 || draft.fault != null) return null;
+  return [
+    MarkerLayer(
+      markers: [
+        Marker(
+          point: const PolygonLabelPlacementCalculator.polylabel()(
+            Polygon(points: corners),
+          ),
+          width: 200,
+          height: 40,
+          child: _AreaLabel(
+            corners: corners,
+            text: unit.format(draft.hectares),
+            dark: base.isDark,
+          ),
+        ),
+      ],
+    ),
+  ];
+}
+
+/// The area so far, in a pill like the edges' lengths, once the shape is
+/// big enough on the screen to hold it.
+class _AreaLabel extends StatelessWidget {
+  const _AreaLabel({
+    required this.corners,
+    required this.text,
+    required this.dark,
+  });
+
+  final List<LatLng> corners;
+  final String text;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    final onScreen = [for (final c in corners) camera.latLngToScreenOffset(c)];
+    final across = Rect.fromPoints(
+      Offset(
+        onScreen.map((o) => o.dx).reduce(math.min),
+        onScreen.map((o) => o.dy).reduce(math.min),
+      ),
+      Offset(
+        onScreen.map((o) => o.dx).reduce(math.max),
+        onScreen.map((o) => o.dy).reduce(math.max),
+      ),
+    );
+    if (across.width < 120 || across.height < 60) {
+      return const SizedBox.shrink();
+    }
+
+    final theme = Theme.of(context);
+    return IgnorePointer(
+      child: Center(
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: const StadiumBorder(),
+            color: (dark ? Colors.black : Colors.white).withValues(alpha: 0.75),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Text(
+              text,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: dark ? Colors.white : Colors.black,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 LatLng _between(LatLng a, LatLng b) =>

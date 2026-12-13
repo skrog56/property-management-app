@@ -1218,6 +1218,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                   theme.colorScheme,
                   base,
                   closed: draft != null || _measureArea,
+                  unit: _repository!.settings.areaUnit,
                 ),
               ),
             ),

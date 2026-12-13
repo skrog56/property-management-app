@@ -102,6 +102,11 @@ same commit — a deliberate act, never a side effect of another change.
     new one. *Undo*, *Delete corner* and *Clear* sit beside the area so far.
   - Each edge long enough on the screen shows its length, and the panel
     shows the perimeter beside the area.
+  - **The area shows on the map**, inside the shape, once it has three
+    corners and its edges don't cross, in the chosen area unit. It sits at
+    the point deepest inside, so a bent paddock still holds it, and goes
+    while the shape is too small on the screen to fit it. Measuring an
+    area shows it the same way.
   - With a keyboard, Esc cancels, Enter saves, Delete removes the chosen
     corner and Ctrl+Z (⌘Z on Apple keyboards) undoes. Each button's
     tooltip names its key.

@@ -7,6 +7,24 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-14 — The area on the map while drawing
+
+The user asked for the area inside the shape as it is drawn, as the edges'
+lengths already were. It is a pill like theirs, a size larger, in the
+chosen area unit, drawn above the fill and below the corner handles.
+
+- **Placed by polylabel**, the point deepest inside the shape, through
+  flutter_map's own `PolygonLabelPlacementCalculator.polylabel`, so no new
+  dependency. A centroid falls outside an L-shaped or bent paddock.
+- **Only for a closed, simple shape**: three corners or more, edges not
+  crossing. A crossed shape is already red and has no meaningful area.
+- **Gone while the shape is under 120 by 60 px on the screen**, as edge
+  lengths go under 80 px, rather than spilling past it.
+- **Measuring an area** shows it too, since it draws through the same
+  `draftLayers`.
+
+---
+
 ## 2026-12-14 — Full screen for the map
 
 ### What prompted it

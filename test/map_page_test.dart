@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import 'package:http/http.dart' show Response;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:property_management_app/data/app_database.dart';
+import 'package:property_management_app/data/app_settings.dart';
 import 'package:property_management_app/data/boundary.dart';
 import 'package:property_management_app/data/boundary_fit.dart';
 import 'package:property_management_app/data/livestock_repository.dart';
@@ -1028,6 +1031,134 @@ void main() {
 
     Future<Paddock> yards() async =>
         (await repo.paddocksIn(property)).firstWhere((p) => p.id == houseYards);
+
+    group('Area on the map', () {
+      /// The area's pill over the map, apart from the panel's line.
+      Finder onMap(String area) => find.descendant(
+        of: find.byType(FlutterMap),
+        matching: find.text(area),
+      );
+
+      testPage('shows inside the shape once it closes, in the area unit', (
+        tester,
+      ) async {
+        await repo.settings.setAreaUnit(AreaUnit.acres);
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?property=$property&draw=new',
+          width: 1300,
+        );
+        await tapAt(tester, clear[0]);
+        await tapAt(tester, clear[1]);
+        expect(
+          find.descendant(
+            of: find.byType(FlutterMap),
+            matching: find.textContaining(' ac'),
+          ),
+          findsNothing,
+          reason: 'two corners close nothing',
+        );
+
+        await tapAt(tester, clear[2]);
+        final area = AreaUnit.acres.format(Boundary(clear).hectares);
+        expect(onMap(area), findsOneWidget);
+
+        // Within the triangle on the screen.
+        final at = tester.getCenter(onMap(area));
+        final corners = [for (final c in clear) onScreen(tester, c)];
+        expect(
+          at.dx,
+          inExclusiveRange(
+            corners.map((o) => o.dx).reduce(math.min),
+            corners.map((o) => o.dx).reduce(math.max),
+          ),
+        );
+        expect(
+          at.dy,
+          inExclusiveRange(
+            corners.map((o) => o.dy).reduce(math.min),
+            corners.map((o) => o.dy).reduce(math.max),
+          ),
+        );
+      });
+
+      testPage('goes while edges cross, and while too small to hold it', (
+        tester,
+      ) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?property=$property&draw=new',
+          width: 1300,
+        );
+        // A bow tie: the fourth corner crosses the first edge back.
+        for (final corner in [
+          clear[0],
+          clear[2],
+          clear[1],
+          const LatLng(_south + 0.008, _west + 0.012),
+        ]) {
+          await tapAt(tester, corner);
+        }
+        expect(
+          find.descendant(
+            of: find.byType(FlutterMap),
+            matching: find.textContaining(' ha'),
+          ),
+          findsNothing,
+        );
+
+        await tester.tap(find.text('Undo'));
+        await drain(tester);
+        expect(
+          find.descendant(
+            of: find.byType(FlutterMap),
+            matching: find.textContaining(' ha'),
+          ),
+          findsOneWidget,
+        );
+
+        // Zoomed far out, the triangle is a speck.
+        for (var i = 0; i < 6; i++) {
+          await tester.tap(find.byTooltip('Zoom out'));
+          await settle(tester);
+        }
+        expect(
+          find.descendant(
+            of: find.byType(FlutterMap),
+            matching: find.textContaining(' ha'),
+          ),
+          findsNothing,
+        );
+      });
+
+      testPage('shows while measuring an area too', (tester) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map',
+          width: 1300,
+        );
+        await tester.tap(find.byTooltip('Measure'));
+        await settle(tester);
+        await tester.tap(find.text('Area'));
+        await settle(tester);
+        for (final corner in clear) {
+          await tapAt(tester, corner);
+        }
+
+        expect(
+          find.descendant(
+            of: find.byType(FlutterMap),
+            matching: find.text(
+              AreaUnit.hectares.format(Boundary(clear).hectares),
+            ),
+          ),
+          findsOneWidget,
+        );
+      });
+    });
 
     test(
       'a draft adds after the chosen corner, and undoes a step at a time',
