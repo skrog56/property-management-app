@@ -5,17 +5,33 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../shell/pill_controls.dart';
 import 'place_search.dart';
 
-/// A search for a town or road, floated over the map, that moves the map to
-/// what it finds. It searches when asked, never as it is typed.
+/// One of the farm's own properties and paddocks, which the search finds as
+/// it is typed.
+typedef OwnPlace = ({
+  String name,
+  String detail,
+  IconData icon,
+  String? alsoFoundBy,
+  VoidCallback onChoose,
+});
+
+/// A search floated over the map for the farm's own properties and paddocks,
+/// narrowed as it is typed, and for a town or road, searched only when
+/// asked. Either moves the map to what is chosen.
 class PlaceFinder extends StatefulWidget {
   const PlaceFinder({
     super.key,
     required this.search,
     required this.near,
     required this.onFound,
+    this.own = const [],
   });
 
   final PlaceSearch search;
+
+  /// Found by every word typed, in any order, in a name or what else finds
+  /// it.
+  final List<OwnPlace> own;
 
   /// The view to prefer places within.
   final LatLngBounds Function() near;
@@ -48,6 +64,37 @@ class _PlaceFinderState extends State<PlaceFinder> {
   final _query = TextEditingController();
   final _focus = FocusNode();
   _Outcome? _outcome;
+
+  @override
+  void initState() {
+    super.initState();
+    // The farm's own matches show only while the field is typed in.
+    _focus.addListener(() => setState(() {}));
+  }
+
+  static const _ownShown = 6;
+
+  List<OwnPlace> _ownMatches() {
+    if (!_focus.hasFocus) return const [];
+    final terms = [
+      for (final term in _query.text.toLowerCase().split(RegExp(r'\s+')))
+        if (term.isNotEmpty) term,
+    ];
+    if (terms.isEmpty) return const [];
+    return [
+      for (final place in widget.own)
+        if (terms.every(
+          '${place.name} ${place.alsoFoundBy ?? ''}'.toLowerCase().contains,
+        ))
+          place,
+    ].take(_ownShown).toList();
+  }
+
+  void _chooseOwn(OwnPlace place) {
+    setState(() => _outcome = null);
+    _focus.unfocus();
+    place.onChoose();
+  }
 
   @override
   void dispose() {
@@ -83,6 +130,8 @@ class _PlaceFinderState extends State<PlaceFinder> {
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+    final own = _ownMatches();
+    final outcome = _outcome;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -95,66 +144,93 @@ class _PlaceFinderState extends State<PlaceFinder> {
           child: PillSearchField(
             controller: _query,
             focusNode: _focus,
-            hintText: 'Find a place',
+            hintText: widget.own.isEmpty
+                ? 'Find a place'
+                : 'Find a paddock or place',
             // Results stand for what was searched, not what is typed since.
-            onChanged: (_) {
-              if (_outcome is! _Searching) setState(() => _outcome = null);
-            },
+            onChanged: (_) => setState(() {
+              if (_outcome is! _Searching) _outcome = null;
+            }),
             onSubmitted: _submit,
           ),
         ),
-        if (_outcome case final outcome?)
+        if (own.isNotEmpty || outcome != null)
           Card(
             margin: const EdgeInsets.only(top: 8),
             clipBehavior: Clip.antiAlias,
-            child: switch (outcome) {
-              _Searching() => const Padding(
-                padding: EdgeInsets.all(16),
-                child: LinearProgressIndicator(),
-              ),
-              _Failed() => Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  'The place search couldn’t be reached. Check the '
-                  'connection and try again.',
-                  style: muted,
-                ),
-              ),
-              _Found(:final query, places: []) => Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text('Nothing found for “$query”.', style: muted),
-              ),
-              _Found(:final places) => ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 320),
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: EdgeInsets.zero,
-                  children: [
-                    for (final place in places)
-                      ListTile(
-                        leading: const Icon(Icons.place_outlined),
-                        title: Text(place.name),
-                        subtitle: Text(
-                          place.detail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: () => _choose(place),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 360),
+              child: ListView(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final place in own)
+                    ListTile(
+                      leading: Icon(place.icon),
+                      title: Text(place.name),
+                      subtitle: Text(
+                        place.detail,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: TextButton(
-                        onPressed: () => launchUrl(widget.search.creditLink),
-                        child: Text(
-                          widget.search.credit,
-                          style: theme.textTheme.labelSmall,
-                        ),
-                      ),
+                      onTap: () => _chooseOwn(place),
                     ),
-                  ],
-                ),
+                  if (own.isNotEmpty && outcome != null)
+                    const Divider(height: 1),
+                  ...switch (outcome) {
+                    null => const <Widget>[],
+                    _Searching() => const [
+                      Padding(
+                        padding: EdgeInsets.all(16),
+                        child: LinearProgressIndicator(),
+                      ),
+                    ],
+                    _Failed() => [
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          'The place search couldn’t be reached. Check the '
+                          'connection and try again.',
+                          style: muted,
+                        ),
+                      ),
+                    ],
+                    _Found(:final query, places: []) => [
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          'Nothing found for “$query”.',
+                          style: muted,
+                        ),
+                      ),
+                    ],
+                    _Found(:final places) => [
+                      for (final place in places)
+                        ListTile(
+                          leading: const Icon(Icons.place_outlined),
+                          title: Text(place.name),
+                          subtitle: Text(
+                            place.detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => _choose(place),
+                        ),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton(
+                          onPressed: () => launchUrl(widget.search.creditLink),
+                          child: Text(
+                            widget.search.credit,
+                            style: theme.textTheme.labelSmall,
+                          ),
+                        ),
+                      ),
+                    ],
+                  },
+                ],
               ),
-            },
+            ),
           ),
       ],
     );

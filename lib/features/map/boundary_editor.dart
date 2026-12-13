@@ -569,7 +569,6 @@ class DrawPanel extends StatelessWidget {
         );
 
         return ListView(
-          shrinkWrap: true,
           padding: const EdgeInsets.all(16),
           children: [
             Text(title, style: theme.textTheme.titleLarge),

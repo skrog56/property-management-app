@@ -240,7 +240,6 @@ class _Details extends StatelessWidget {
     final colors = theme.colorScheme;
 
     return ListView(
-      shrinkWrap: dense,
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
       children: [
         Row(
@@ -432,7 +431,6 @@ class _Gone extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-    shrinkWrap: true,
     padding: const EdgeInsets.all(16),
     children: [
       const Text('This is no longer here.'),

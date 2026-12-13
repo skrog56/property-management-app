@@ -7,6 +7,57 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-13 — The map on a phone: a sheet, Layers, one search
+
+### What prompted it
+
+Step D of the map plan. Two decisions were deferred first: which keyed
+imagery provider to move to (B2, offline areas, waits on it), and where
+road, river and title-boundary lines would come from for snapping (the last
+item of Step C). Neither blocks the phone work.
+
+### Done
+
+- **A sheet over the map on a narrow window.** The details, or the drawing
+  panel, are a `DraggableScrollableSheet` over the full-height map instead
+  of a fixed panel below it. It starts tall enough to act on, drags down to
+  its heading or up to the map's whole height, and a tap on its top steps
+  it up. The scale bar and the tile servers' credit are lifted by the
+  sheet's height as it moves, and fitting the camera leaves room for it, so
+  a chosen paddock isn't framed behind the sheet.
+- **Layers.** One button opens a menu holding Satellite and Streets and a
+  new *Place names* switch for the Esri reference overlay. The credit names
+  the overlay's sources only while it is drawn.
+- **One search.** The box over the map, now *Find a paddock or place*,
+  lists the farm's own properties and paddocks as they are typed, by name,
+  property or PIC, above any place results. Nominatim is still asked only
+  on submit.
+
+### Decided, and why
+
+- **The peek is the details' own heading**, not a copy of the hover card:
+  name, property, head and area are already its first lines, so the sheet
+  only had to be tall enough to show them (116 px). A separate peek layout
+  would have been a second thing to keep in step.
+- **The sheet's size is read from its controller**, not from
+  `DraggableScrollableNotification`, which fires only when the size
+  changes and not when the sheet first appears. Until it is laid out, the
+  size it starts at stands in.
+- **Two controllers, one for details and one for drawing**, keyed apart, so
+  starting to draw opens the sheet at the drawing panel's height rather
+  than wherever the details sheet was left.
+- **The details' list drags the sheet on every platform.** A
+  `PrimaryScrollController` only passes itself down on touch platforms by
+  default; layout keys off width, so a narrow desktop window gets the same.
+- **Own places match every word, in any order**, the rule `SearchPicker`
+  uses, so "flat north" finds North Flat.
+
+### Open
+
+- Step E: colour by, with a legend.
+
+---
+
 ## 2026-12-13 — Drawing as farms are fenced: neighbours, new paddocks, measure
 
 ### What prompted it

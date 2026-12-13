@@ -35,13 +35,14 @@ same commit — a deliberate act, never a side effect of another change.
 ### Added
 
 - **Map.** A new destination, after Properties, shows every drawn property
-  and paddock over satellite imagery or a street map. Switch between them on
-  the map; the choice is kept.
+  and paddock over satellite imagery or a street map, chosen under the map's
+  *Layers* button; the choice is kept.
   - Each paddock shows its name and head where the map is zoomed in far
     enough to fit them, its name alone where only that fits, and each
     property its name and head above its north edge, its name alone once
     the property is narrower than that.
-  - Satellite imagery carries the names of towns and localities over it.
+  - Satellite imagery carries the names of towns and localities over it,
+    unless *Place names* is turned off under *Layers*.
   - **The map glides** from one place to the next, zooming out to cross a
     long way and back in as it arrives, rather than jumping. It cuts
     straight there when the device asks for reduced motion, and a drag or
@@ -50,8 +51,14 @@ same commit — a deliberate act, never a side effect of another change.
   - With a mouse, pointing at a shape shows its head, mobs and area.
   - A tap chooses a property or paddock, outlined in amber, a colour nothing
     else on the map uses, and shows its details: beside the map on a wide
-    window, below it on a narrow one. They include a link to its
-    page and *Remove boundary*. A tap off every shape clears the choice.
+    window. They include a link to its page and *Remove boundary*. A tap
+    off every shape clears the choice.
+  - **On a narrow window the details are a sheet over the map**, which
+    starts tall enough to act on, drags down to its name, property and
+    head, or up to the map's whole height, and steps up with a tap on its
+    top. The map keeps its whole height behind it, and its scale and the
+    imagery's credit rise with the sheet so it never covers them. Drawing
+    uses the same sheet.
   - On a wide window, with nothing chosen, the panel lists every property and
     paddock and says which aren't drawn yet.
   - What is chosen is in the URL, as `/map?paddock=…`, and the bar's trail
@@ -104,10 +111,13 @@ same commit — a deliberate act, never a side effect of another change.
   tapped, or the area and perimeter they enclose, and saves nothing. Points
   snap to whatever is drawn, and taps on a shape measure rather than choose
   it. *Undo*, *Clear* and *Done* sit with the reading, and Esc ends it.
-- **Find a place.** A search over the map finds a town, road or landmark
-  in Australia by name, nearest the view first, and moves the map to the one
-  chosen. It searches when asked, by Enter or the keyboard's search key,
-  not as it is typed. Results come from OpenStreetMap's Nominatim and say so.
+- **Find a paddock or place.** A search over the map finds the farm's own
+  properties and paddocks as it is typed, by name, property or PIC, and a
+  town, road or landmark in Australia by name, nearest the view first. It
+  moves the map to the one chosen. Places are searched only when asked, by
+  Enter or the keyboard's search key, not as they are typed, and are listed
+  below the farm's own. They come from OpenStreetMap's Nominatim and say
+  so.
 - **My location.** A map control shows where the device is, with a circle
   for how far out that may be, and goes there. The first press asks leave to
   know it; nothing is asked before, nothing is stored, and nothing is

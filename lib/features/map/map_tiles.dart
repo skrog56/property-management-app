@@ -58,10 +58,25 @@ enum MapBase {
 
   Future<void> keep(AppSettings settings) => settings.put(_setting, name);
 
+  static const _placeNamesSetting = 'map.placeNames';
+
+  /// Whether place names are drawn over a base without its own: on unless
+  /// turned off.
+  static bool placeNamesOf(AppSettings settings) =>
+      settings[_placeNamesSetting] != 'off';
+
+  static Future<void> keepPlaceNames(AppSettings settings, bool on) =>
+      settings.put(_placeNamesSetting, on ? 'on' : 'off');
+
   /// OpenStreetMap blocks requests from a native app that does not name
   /// itself. A browser sends its own User-Agent whatever this says.
-  /// Fetched through [client], and fetched again on each [reset].
-  List<Widget> layers({Client? client, Stream<void>? reset}) => [
+  /// Fetched through [client], and fetched again on each [reset], with
+  /// [placeNames] over it where it has none of its own.
+  List<Widget> layers({
+    Client? client,
+    Stream<void>? reset,
+    bool placeNames = true,
+  }) => [
     TileLayer(
       urlTemplate: url,
       userAgentPackageName: 'com.skrog.propertyManagementApp',
@@ -69,7 +84,7 @@ enum MapBase {
       tileProvider: NetworkTileProvider(httpClient: client),
       reset: reset,
     ),
-    if (labelsUrl case final labels?)
+    if (labelsUrl case final labels? when placeNames)
       TileLayer(
         urlTemplate: labels,
         userAgentPackageName: 'com.skrog.propertyManagementApp',
@@ -81,14 +96,16 @@ enum MapBase {
   ];
 
   /// The credit each server's terms ask for, left open for at least the five
-  /// seconds OpenStreetMap's do.
-  Widget attribution() => ExpandableAttributionLayer(
+  /// seconds OpenStreetMap's do, naming the place names' sources while
+  /// [placeNames] are drawn.
+  Widget attribution({bool placeNames = true}) => ExpandableAttributionLayer(
     initialExpansionDuration: const Duration(seconds: 6),
     expandedBuilder: (context) => switch (this) {
-      satellite => const Text(
+      satellite => Text(
         'Powered by Esri · Imagery: Esri, Vantor, Earthstar Geographics, '
-        'and the GIS User Community · Places: Esri, HERE, Garmin, '
-        '© OpenStreetMap contributors',
+        'and the GIS User Community'
+        '${placeNames ? ' · Places: Esri, HERE, Garmin, '
+                  '© OpenStreetMap contributors' : ''}',
       ),
       streets => GestureDetector(
         onTap: () =>

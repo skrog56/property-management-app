@@ -100,9 +100,13 @@ lib/
                       CameraGlide, which every move the app makes
                       goes through rather than `fitCamera` or `move`,
                       so the camera glides, or cuts when motion is
-                      reduced; PlaceFinder, a search by name through Nominatim,
-                      whose policy it keeps (on submit only, one request a
-                      second, results kept); MapServices, all it reaches
+                      reduced; PlaceFinder, the farm's own places
+                      narrowed as typed and a search by name through
+                      Nominatim, whose policy it keeps (on submit only,
+                      one request a second, results kept); on a narrow
+                      window the details or drawing panel in a
+                      DraggableScrollableSheet, with the credit and scale
+                      kept clear of it; MapServices, all it reaches
                       outside the app for, which tests replace
                       (`MapServices.offline`, or with fakes); Locator,
                       My location through geolocator; ImportDialog, shapes

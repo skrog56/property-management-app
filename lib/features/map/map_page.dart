@@ -71,6 +71,30 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   final _camera = MapController();
   late final _glide = CameraGlide(_camera, this);
 
+  /// The sheet over a narrow map: one for details and one for drawing, so
+  /// each starts at its own height.
+  final _detailsSheet = DraggableScrollableController();
+  final _drawSheet = DraggableScrollableController();
+  DraggableScrollableController get _sheet =>
+      _drawing ? _drawSheet : _detailsSheet;
+
+  /// Whether a sheet is over the map, and how tall it starts, which is how
+  /// tall it is until it has been laid out.
+  bool _sheeted = false;
+  double _sheetStart = 0;
+
+  double get _sheetPixels => !_sheeted
+      ? 0
+      : _sheet.isAttached
+      ? _sheet.pixels
+      : _sheetStart;
+
+  /// The sheet's heights: its heading alone, which reads as the hover card
+  /// does (name, property, head and area), and as it starts, enough to act
+  /// on.
+  static const _sheetHeading = 116.0, _sheetDetails = 224.0;
+  static const _sheetDrawing = 300.0;
+
   /// Holds the keys that draw, while drawing.
   final _drawKeys = FocusNode(debugLabel: 'Drawing');
 
@@ -158,6 +182,8 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     _draft?.dispose();
     _measure?.dispose();
     _drawKeys.dispose();
+    _detailsSheet.dispose();
+    _drawSheet.dispose();
     _glide.dispose();
     _camera.dispose();
     _hits.dispose();
@@ -178,11 +204,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   CameraFit _fit(LatLngBounds? bounds) => CameraFit.bounds(
     bounds: bounds ?? _australia,
     // Clear of the controls down the right.
-    padding: const EdgeInsetsDirectional.fromSTEB(
+    padding: EdgeInsetsDirectional.fromSTEB(
       48,
       48,
       96,
-      48,
+      48 + _sheetPixels,
     ).resolve(Directionality.of(context)),
     maxZoom: _closest,
   );
@@ -457,6 +483,29 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     if (widen != true || widened == null) return null;
     return (boundary: boundary, widened: widened);
   }
+
+  /// Every property and paddock, for the search to find as it is typed.
+  List<OwnPlace> _ownPlaces(FarmMap map) => [
+    for (final property in map.properties) ...[
+      (
+        name: property.name,
+        detail: property.row.pic == null
+            ? 'Property'
+            : 'Property · PIC ${property.row.pic}',
+        icon: Icons.home_work_outlined,
+        alsoFoundBy: property.row.pic,
+        onChoose: () => _choose(property.item),
+      ),
+      for (final paddock in property.paddocks)
+        (
+          name: paddock.name,
+          detail: '${property.name} · ${paddock.head} head',
+          icon: Icons.grass,
+          alsoFoundBy: property.name,
+          onChoose: () => _choose(paddock.item),
+        ),
+    ],
+  ];
 
   /// Measures from nothing, snapping to everything drawn.
   void _startMeasure(FarmMap map) {
@@ -773,8 +822,9 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     final name = paddock?.name ?? property?.name ?? '';
     final fresh = _drawn == MapDraw.newPaddock;
     final measure = _drawing ? null : _measure;
+    _sheeted = !wide && (draft != null || chosen != null);
 
-    final view = Stack(
+    Widget view() => Stack(
       children: [
         Positioned.fill(child: _map(map, base)),
         PositionedDirectional(
@@ -805,6 +855,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                       when draft == null)
                     PlaceFinder(
                       search: places,
+                      own: _ownPlaces(map),
                       near: () => _camera.camera.visibleBounds,
                       onFound: (place) => _glide.fit(
                         CameraFit.bounds(
@@ -836,11 +887,16 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           top: 12,
           end: 12,
           child: _MapControls(
-            base: base,
+            layers: _LayersButton(
+              base: base,
+              onBase: (next) => next.keep(_repository!.settings),
+              placeNames: MapBase.placeNamesOf(_repository!.settings),
+              onPlaceNames: (on) =>
+                  MapBase.keepPlaceNames(_repository!.settings, on),
+            ),
             onZoomIn: () => _zoomBy(1),
             onZoomOut: () => _zoomBy(-1),
             onFitEverything: map.extent == null ? null : _fitEverything,
-            onBase: (next) => next.keep(_repository!.settings),
             onLocate: switch (widget.services.locator) {
               final locator? => () => _locate(locator),
               null => null,
@@ -876,22 +932,6 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       ],
     );
 
-    // The banner and frame that set drawing apart. The map keeps its key, so
-    // the banner arriving above it doesn't rebuild it from scratch.
-    final framed = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (draft != null)
-          DrawBanner(
-            draft: draft,
-            title: fresh ? 'Drawing a new paddock' : 'Drawing $name',
-            onCancel: _cancelDrawing,
-            onSave: _saving ? null : _save,
-          ),
-        Expanded(key: const ValueKey('map'), child: view),
-      ],
-    );
-
     final Widget details;
     if (draft != null) {
       details = DrawPanel(
@@ -923,6 +963,27 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       );
     }
 
+    // The banner and frame that set drawing apart. The map keeps its key, so
+    // the banner arriving above it doesn't rebuild it from scratch.
+    final framed = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (draft != null)
+          DrawBanner(
+            draft: draft,
+            title: fresh ? 'Drawing a new paddock' : 'Drawing $name',
+            onCancel: _cancelDrawing,
+            onSave: _saving ? null : _save,
+          ),
+        Expanded(
+          key: const ValueKey('map'),
+          child: _sheeted
+              ? _underSheet(view, details, drawing: draft != null)
+              : view(),
+        ),
+      ],
+    );
+
     if (wide) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -934,26 +995,77 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       );
     }
 
-    // Below the map rather than over it, where it would hide the credit the
-    // tile servers' terms ask for.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: framed),
-        if (chosen != null)
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.4,
-            ),
-            child: Material(
+    return framed;
+  }
+
+  /// [view] with [details] in a sheet over it, which drags between showing
+  /// only its heading, enough to act on, and the whole map's height.
+  Widget _underSheet(
+    Widget Function() view,
+    Widget details, {
+    required bool drawing,
+  }) => LayoutBuilder(
+    builder: (context, box) {
+      final height = box.maxHeight;
+      final heading = (_sheetHeading / height).clamp(0.1, 0.3);
+      final start = ((drawing ? _sheetDrawing : _sheetDetails) / height).clamp(
+        heading + 0.05,
+        0.6,
+      );
+      _sheetStart = start * height;
+      final controller = _sheet;
+
+      return Stack(
+        children: [
+          Positioned.fill(child: view()),
+          DraggableScrollableSheet(
+            // Its own each, so each starts at its own height.
+            key: ValueKey(drawing),
+            controller: controller,
+            minChildSize: heading,
+            initialChildSize: start,
+            snap: true,
+            snapSizes: [start],
+            builder: (context, scroll) => Material(
               elevation: 3,
               color: Theme.of(context).colorScheme.surfaceContainerLow,
-              child: details,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  _Grabber(sheet: controller, stops: [heading, start, 1]),
+                  Expanded(
+                    child: PrimaryScrollController(
+                      controller: scroll,
+                      // On every platform: the details' list drags the sheet.
+                      automaticallyInheritForPlatforms: TargetPlatform.values
+                          .toSet(),
+                      child: details,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-      ],
-    );
-  }
+        ],
+      );
+    },
+  );
+
+  /// [layer] lifted clear of the sheet as it moves, as the tile servers'
+  /// credit must be.
+  Widget _clearOfSheet(Widget layer) => !_sheeted
+      ? layer
+      : ListenableBuilder(
+          listenable: _sheet,
+          builder: (context, child) => Padding(
+            padding: EdgeInsets.only(bottom: _sheetPixels),
+            child: child,
+          ),
+          child: layer,
+        );
 
   Widget _map(FarmMap map, MapBase base) {
     final theme = Theme.of(context);
@@ -1019,6 +1131,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           ...base.layers(
             client: widget.services.tileClient,
             reset: widget.services.tileClient?.reconnected,
+            placeNames: MapBase.placeNamesOf(_repository!.settings),
           ),
         Builder(
           // A tap on a shape while drawing or measuring is a corner on it.
@@ -1107,17 +1220,24 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           ),
         if (_fix case final fix?) ..._here(fix),
         // It paints over the map, so it must not take a tap meant for it.
-        IgnorePointer(
-          child: Scalebar(
-            alignment: AlignmentDirectional.bottomStart.resolve(
-              Directionality.of(context),
+        _clearOfSheet(
+          IgnorePointer(
+            child: Scalebar(
+              alignment: AlignmentDirectional.bottomStart.resolve(
+                Directionality.of(context),
+              ),
+              textStyle: palette.scaleStyle,
+              lineColor: palette.scaleStyle.color!,
+              padding: const EdgeInsets.all(12),
             ),
-            textStyle: palette.scaleStyle,
-            lineColor: palette.scaleStyle.color!,
-            padding: const EdgeInsets.all(12),
           ),
         ),
-        if (widget.services.tiles) base.attribution(),
+        if (widget.services.tiles)
+          _clearOfSheet(
+            base.attribution(
+              placeNames: MapBase.placeNamesOf(_repository!.settings),
+            ),
+          ),
       ],
     );
 
@@ -1434,22 +1554,20 @@ class _BesidePointer extends SingleChildLayoutDelegate {
 
 class _MapControls extends StatelessWidget {
   const _MapControls({
-    required this.base,
+    required this.layers,
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onFitEverything,
-    required this.onBase,
     required this.onLocate,
     required this.located,
     required this.onMeasure,
     required this.measuring,
   });
 
-  final MapBase base;
+  final Widget layers;
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback? onFitEverything;
-  final ValueChanged<MapBase> onBase;
 
   /// Null where the device can't be located.
   final VoidCallback? onLocate;
@@ -1461,10 +1579,6 @@ class _MapControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final next = base == MapBase.satellite
-        ? MapBase.streets
-        : MapBase.satellite;
-
     return Material(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 2,
@@ -1496,11 +1610,7 @@ class _MapControls extends StatelessWidget {
               ),
               onPressed: onLocate,
             ),
-          IconButton(
-            tooltip: 'Show ${next.label.toLowerCase()}',
-            icon: Icon(next.icon),
-            onPressed: () => onBase(next),
-          ),
+          layers,
           IconButton(
             tooltip: measuring ? 'Stop measuring' : 'Measure',
             isSelected: measuring,
@@ -1508,6 +1618,129 @@ class _MapControls extends StatelessWidget {
             onPressed: onMeasure,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The top of the sheet, which drags it between [stops], from its heading
+/// alone to the map's whole height, and steps it on a tap.
+class _Grabber extends StatelessWidget {
+  const _Grabber({required this.sheet, required this.stops});
+
+  final DraggableScrollableController sheet;
+  final List<double> stops;
+
+  void _settle(double velocity) {
+    final size = sheet.size;
+    final double target;
+    if (velocity < -300) {
+      target = stops.firstWhere(
+        (s) => s > size + 0.01,
+        orElse: () => stops.last,
+      );
+    } else if (velocity > 300) {
+      target = stops.lastWhere(
+        (s) => s < size - 0.01,
+        orElse: () => stops.first,
+      );
+    } else {
+      target = stops.reduce(
+        (a, b) => (a - size).abs() <= (b - size).abs() ? a : b,
+      );
+    }
+    sheet.animateTo(
+      target,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+  }
+
+  /// The next stop up, or back to the heading from the top.
+  void _step() {
+    final size = sheet.size;
+    sheet.animateTo(
+      stops.firstWhere((s) => s > size + 0.01, orElse: () => stops.first),
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: 'Resize details',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _step,
+        onVerticalDragUpdate: (drag) => sheet.jumpTo(
+          (sheet.size - drag.delta.dy / sheet.sizeToPixels(1)).clamp(
+            stops.first,
+            stops.last,
+          ),
+        ),
+        onVerticalDragEnd: (drag) => _settle(drag.velocity.pixelsPerSecond.dy),
+        child: SizedBox(
+          height: 24,
+          child: Center(
+            child: Container(
+              width: 32,
+              height: 4,
+              decoration: BoxDecoration(
+                color: colors.onSurfaceVariant.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the map shows: its base, the names over it, and what colours the
+/// paddocks.
+class _LayersButton extends StatelessWidget {
+  const _LayersButton({
+    required this.base,
+    required this.onBase,
+    required this.placeNames,
+    required this.onPlaceNames,
+  });
+
+  final MapBase base;
+  final ValueChanged<MapBase> onBase;
+  final bool placeNames;
+  final ValueChanged<bool> onPlaceNames;
+
+  @override
+  Widget build(BuildContext context) {
+    return MenuAnchor(
+      menuChildren: [
+        for (final option in MapBase.values)
+          RadioMenuButton<MapBase>(
+            value: option,
+            groupValue: base,
+            onChanged: (chosen) => onBase(chosen!),
+            trailingIcon: Icon(option.icon),
+            child: Text(option.label),
+          ),
+        const Divider(height: 1),
+        CheckboxMenuButton(
+          value: placeNames,
+          // Streets carry their own.
+          onChanged: base.labelsUrl == null
+              ? null
+              : (on) => onPlaceNames(on ?? false),
+          child: const Text('Place names'),
+        ),
+      ],
+      builder: (context, menu, _) => IconButton(
+        tooltip: 'Layers',
+        icon: const Icon(Icons.layers_outlined),
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
       ),
     );
   }

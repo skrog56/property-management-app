@@ -91,10 +91,12 @@ void main() {
         camera.latLngToScreenOffset(at);
   }
 
-  /// Inside the map's south-west corner, where the camera's margin leaves no
-  /// shape.
-  Offset offEveryShape(WidgetTester tester) =>
-      tester.getBottomLeft(find.byType(FlutterMap)) + const Offset(12, -12);
+  /// Inside the map's west edge, where the camera's margin leaves no shape,
+  /// and above a sheet over the map.
+  Offset offEveryShape(WidgetTester tester) => Offset(
+    tester.getTopLeft(find.byType(FlutterMap)).dx + 12,
+    tester.getCenter(find.byType(FlutterMap)).dy - 40,
+  );
 
   String location(GoRouter router) =>
       router.routerDelegate.currentConfiguration.uri.toString();
@@ -154,6 +156,12 @@ void main() {
 
       await tester.tapAt(onScreen(tester, northFlatMiddle));
       await settle(tester);
+      if (width < 600) {
+        // Its details start short on a phone, and the whole map's height
+        // a tap away.
+        await tester.tap(find.bySemanticsLabel('Resize details'));
+        await settle(tester);
+      }
 
       expect(location(router), '/map?paddock=$northFlat');
       expect(find.text('Open paddock'), findsOneWidget);
@@ -343,15 +351,30 @@ void main() {
     expect(location(router), '/map?property=$property');
   });
 
-  testPage('switches to streets, and keeps it', (tester) async {
+  testPage('switches to streets from Layers, and keeps it', (tester) async {
     await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
     expect(MapBase.of(repo.settings), MapBase.satellite);
 
-    await tester.tap(find.byTooltip('Show streets'));
+    await tester.tap(find.byTooltip('Layers'));
+    await settle(tester);
+    await tester.tap(find.text('Streets'));
     await settle(tester);
 
     expect(MapBase.of(repo.settings), MapBase.streets);
-    expect(find.byTooltip('Show satellite'), findsOneWidget);
+  });
+
+  testPage('place names over satellite can be turned off, and stay off', (
+    tester,
+  ) async {
+    await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+
+    await tester.tap(find.byTooltip('Layers'));
+    await settle(tester);
+    await tester.tap(find.text('Place names'));
+    await settle(tester);
+
+    expect(MapBase.placeNamesOf(repo.settings), isFalse);
+    expect(MapBase.satellite.layers(placeNames: false), hasLength(1));
   });
 
   testPage('satellite has place names over it, and streets its own', (
@@ -383,6 +406,117 @@ void main() {
     tiles.offline.value = false;
     await tester.pump();
     expect(find.text(notice), findsNothing);
+  });
+
+  group('On a phone', () {
+    testPage("details sit in a sheet that keeps the map's credit clear", (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 360,
+      );
+      final sheet = find.byType(DraggableScrollableSheet);
+      expect(sheet, findsOneWidget);
+      double sheetTop() => tester
+          .getTopLeft(
+            find.descendant(of: sheet, matching: find.byType(Material)).first,
+          )
+          .dy;
+      double scaleBottom() => tester.getBottomLeft(find.byType(Scalebar)).dy;
+
+      final peek = sheetTop();
+      expect(scaleBottom(), lessThanOrEqualTo(peek + 0.5));
+      expect(find.text('North Flat'), findsWidgets);
+
+      // A tap on its top goes up a step, to the map's whole height.
+      await tester.tap(find.bySemanticsLabel('Resize details'));
+      await settle(tester);
+      expect(sheetTop(), lessThan(peek));
+      expect(scaleBottom(), lessThanOrEqualTo(sheetTop() + 0.5));
+
+      // And a drag down takes it to its heading alone.
+      await tester.drag(
+        find.bySemanticsLabel('Resize details'),
+        const Offset(0, 1000),
+      );
+      await settle(tester);
+      expect(sheetTop(), greaterThan(peek));
+      final heading = tester.getRect(find.byType(DraggableScrollableSheet));
+      for (final line in ['North Flat', 'Riverbend Downs']) {
+        final shown = find.descendant(of: sheet, matching: find.text(line));
+        expect(
+          tester.getBottomLeft(shown).dy,
+          lessThanOrEqualTo(heading.bottom),
+          reason: '$line in the heading',
+        );
+      }
+      final facts = find.descendant(
+        of: sheet,
+        matching: find.textContaining(' head'),
+      );
+      expect(
+        tester.getBottomLeft(facts.first).dy,
+        lessThanOrEqualTo(heading.bottom),
+      );
+    });
+
+    testPage('nothing chosen, there is no sheet', (tester) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 360);
+
+      expect(find.byType(DraggableScrollableSheet), findsNothing);
+    });
+  });
+
+  group('Find a paddock or place', () {
+    final field = find.widgetWithText(TextField, 'Find a paddock or place');
+
+    testPage('finds the farm as it is typed, before any place is asked for', (
+      tester,
+    ) async {
+      final places = _NoPlaces();
+      final router = await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map',
+        width: 1300,
+        mapServices: MapServices(tiles: false, places: places),
+      );
+
+      await tester.tap(field);
+      await tester.enterText(field, 'flat north');
+      await drain(tester);
+      expect(places.asked, isEmpty);
+      final result = find.ancestor(
+        of: find.text('Riverbend Downs · 40 head'),
+        matching: find.byType(ListTile),
+      );
+      expect(result, findsOneWidget);
+
+      await tester.tap(result);
+      await settle(tester);
+      expect(location(router), '/map?paddock=$northFlat');
+      // The property's label on the map reads the same; the result is gone.
+      expect(result, findsNothing);
+    });
+
+    testPage('finds a property by its PIC', (tester) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map',
+        width: 1300,
+        mapServices: MapServices(tiles: false, places: _NoPlaces()),
+      );
+
+      await tester.tap(field);
+      await tester.enterText(field, 'qabc');
+      await drain(tester);
+
+      expect(find.text('Property · PIC QABC1234'), findsOneWidget);
+    });
   });
 
   group('Camera', () {
@@ -911,14 +1045,14 @@ void main() {
       MapCamera camera() =>
           MapCamera.of(tester.element(find.byType(PolygonLayer<MapItem>)));
       expect(find.byType(DrawBanner), findsNothing);
-      expect(find.text('Find a place'), findsOneWidget);
+      expect(find.text('Find a paddock or place'), findsOneWidget);
       final viewing = camera().center;
 
       await tester.tap(find.text('Redraw boundary'));
       await settle(tester);
       expect(location(router), '/map?paddock=$northFlat&draw=1');
       expect(find.text('Drawing North Flat'), findsOneWidget);
-      expect(find.text('Find a place'), findsNothing);
+      expect(find.text('Find a paddock or place'), findsNothing);
       // The map is the same one, its camera where it was.
       expect(camera().center, viewing);
 
@@ -937,7 +1071,7 @@ void main() {
       );
       await settle(tester);
       expect(find.byType(DrawBanner), findsNothing);
-      expect(find.text('Find a place'), findsOneWidget);
+      expect(find.text('Find a paddock or place'), findsOneWidget);
     });
 
     testPage("a corner put near the property's edge or corner goes onto it", (
@@ -1355,6 +1489,8 @@ void main() {
         width: 360,
       );
 
+      await tester.ensureVisible(find.text('Redraw boundary'));
+      await settle(tester);
       await tester.tap(find.text('Redraw boundary'));
       await settle(tester);
 
@@ -1364,8 +1500,13 @@ void main() {
 }
 
 class _NoPlaces implements PlaceSearch {
+  final asked = <String>[];
+
   @override
-  Future<List<Place>> find(String query, {LatLngBounds? near}) async => [];
+  Future<List<Place>> find(String query, {LatLngBounds? near}) async {
+    asked.add(query);
+    return [];
+  }
 
   @override
   String get credit => 'Nobody';
