@@ -48,12 +48,19 @@ status bar. The wide shell's app-title header is the shell's, above every
 page, and stays.
 
 Losing the crumbs loses their `mayLeave` ask before discarding a drawing.
-Back still asks, and the rail and bottom bar never did.
+Back still asks. The rail and bottom bar don't, and needn't: asked for a
+guard on them, a probe showed nothing is discarded. The shell is a
+`StatefulShellRoute.indexedStack`, which keeps every destination's page
+alive, so a drawing waits, corners and all, until the map is opened
+again. A guard would have asked to discard what is kept, so there is none,
+and a test now holds the drawing to surviving the trip.
 
 ### Open
 
-- The rail and bottom bar leave a drawing without asking. Worth a guard
-  in the shell if that bites.
+- After that trip, each corner's screen-reader label is merged into the
+  banner's until the drawing next changes. The corners are drawn and work;
+  only their own labels are lost. Likely Flutter rebuilding semantics for
+  a page coming back onstage.
 
 ---
 

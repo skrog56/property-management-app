@@ -1442,6 +1442,28 @@ void main() {
       expect((await yards()).boundary, isNull);
     });
 
+    testPage('a drawing waits while another page is open', (tester) async {
+      final router = await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$houseYards&draw=1',
+        width: 1300,
+      );
+      await tapMap(tester, -60, -60);
+
+      // The rail asks nothing: its pages are kept, the map's drawing too.
+      await tester.tap(find.text('Home').last);
+      await settle(tester);
+      expect(location(router), '/');
+      expect(find.text('Discard this boundary?'), findsNothing);
+      await tester.tap(find.text('Map').last);
+      await settle(tester);
+
+      expect(find.text('Drawing House Yards'), findsOneWidget);
+      await tapMap(tester, 60, -60);
+      expect(find.bySemanticsLabel('Corner 2'), findsOneWidget);
+    });
+
     testPage("a corner put near a neighbour's edge goes onto it", (
       tester,
     ) async {
