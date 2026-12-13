@@ -389,7 +389,8 @@ build.
 
 ### What CI would need
 
-`.github/workflows/ci.yml` builds and uploads artifacts on push to `main`. It
+`.github/workflows/ci.yml` builds and uploads artifacts on push to `main` and
+on pull requests, and only analyses and tests a push to `dev`. It
 has no tag trigger, no release job and no secrets. Turning it into a release
 pipeline means at minimum: a `push: tags:` trigger, the Android keystore and
 Apple certificates as encrypted secrets, and a build-number source — commonly

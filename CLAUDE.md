@@ -41,6 +41,10 @@ flutter devices
 
 ## Repo rules
 
+**Work goes on `dev`; `main` is what is deployed.** Commit and push to `dev`.
+`main` moves only by merging `dev` into it, which deploys the web build, so
+never commit or push to `main` directly unless asked to release.
+
 **Update `CHANGELOG.md` in the same commit as any user-visible change.** Add an
 entry under `## [Unreleased]` using Keep a Changelog headings (Added, Changed,
 Fixed, Removed). Do not create a new version heading unless explicitly asked to
@@ -447,7 +451,8 @@ Android needs JDK 17 (Gradle rejects 8). Flutter is pinned via
 
 ## CI
 
-`.github/workflows/ci.yml` builds all six targets and uploads each artifact.
-Every build is gated behind a passing `analyze` job, and superseded runs are
-cancelled — both to limit runner spend, since macOS bills at 10x and Windows at
-2x on private repositories.
+`.github/workflows/ci.yml` builds all six targets and uploads each artifact,
+on a push to `main` and on pull requests; a push to `dev` runs only `analyze`
+and the tests. Every build is gated behind a passing `analyze` job, and
+superseded runs are cancelled — both to limit runner spend, since macOS bills
+at 10x and Windows at 2x on private repositories.
