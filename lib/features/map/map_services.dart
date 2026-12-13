@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 
 import 'locator.dart';
 import 'place_search.dart';
+import 'tile_client.dart';
 
 /// A file chosen to read, by its name and what it holds.
 typedef ChosenFile = ({String name, Uint8List bytes});
@@ -22,10 +23,17 @@ Future<ChosenFile?> chooseWithPicker() async {
 /// Everything the map reaches outside the app for, in one place, so tests can
 /// replace all of it, as `ExportSaver` replaces file_picker.
 class MapServices {
-  MapServices({this.tiles = true, this.places, this.locator, this.chooseFile});
+  MapServices({
+    this.tiles = true,
+    this.tileClient,
+    this.places,
+    this.locator,
+    this.chooseFile,
+  });
 
   /// The real ones, kept for the app's life so searches stay cached.
   factory MapServices.online() => MapServices(
+    tileClient: TileClient(),
     places: NominatimSearch(),
     locator: DeviceLocator(),
     chooseFile: chooseWithPicker,
@@ -36,6 +44,10 @@ class MapServices {
 
   /// Whether the background is fetched from its tile server.
   final bool tiles;
+
+  /// What fetches the tiles, and says when it can't. Without it there is
+  /// no offline notice.
+  final TileClient? tileClient;
 
   /// Finds a place by name. Without it there is no search field, as there
   /// would be if Nominatim asked the app to stop.

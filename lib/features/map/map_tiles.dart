@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' show Client;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/app_settings.dart';
@@ -59,11 +60,14 @@ enum MapBase {
 
   /// OpenStreetMap blocks requests from a native app that does not name
   /// itself. A browser sends its own User-Agent whatever this says.
-  List<Widget> layers() => [
+  /// Fetched through [client], and fetched again on each [reset].
+  List<Widget> layers({Client? client, Stream<void>? reset}) => [
     TileLayer(
       urlTemplate: url,
       userAgentPackageName: 'com.skrog.propertyManagementApp',
       maxNativeZoom: maxNativeZoom,
+      tileProvider: NetworkTileProvider(httpClient: client),
+      reset: reset,
     ),
     if (labelsUrl case final labels?)
       TileLayer(
@@ -71,6 +75,8 @@ enum MapBase {
         userAgentPackageName: 'com.skrog.propertyManagementApp',
         // Its tiles run deeper than the imagery's, so names stay sharp.
         maxNativeZoom: 20,
+        tileProvider: NetworkTileProvider(httpClient: client),
+        reset: reset,
       ),
   ];
 

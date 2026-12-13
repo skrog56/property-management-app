@@ -270,6 +270,15 @@ tiles, the place search, the location, the file chooser. Tests pass
 `MapServices.offline` or fakes, so none touches the network or a plugin
 channel. Something new the map reaches for belongs there too.
 
+**Tiles are fetched through `TileClient`**, which answers a request the
+server can't be reached for as 304 Not Modified. That is what has flutter_map
+draw a kept tile however stale, so pass it to every `TileLayer` (through
+`MapBase.layers`). flutter_map keeps viewed tiles in the OS cache directory,
+deliberately: a tile cache in application support would go into the phone's
+backups, and Android skips an app's backup altogether past 25 MB.
+`test/tile_client_test.dart` runs flutter_map's own tile loader against a
+stale tile, so an upgrade that changes how it handles a 304 fails there.
+
 **Location is asked for while the app is open, never in the background**, and
 each platform needs its own leave: both location permissions in the Android
 main manifest, `NSLocationWhenInUseUsageDescription` on iOS,

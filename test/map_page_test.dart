@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' show Response;
+import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:property_management_app/data/app_database.dart';
 import 'package:property_management_app/data/boundary.dart';
@@ -19,6 +21,7 @@ import 'package:property_management_app/features/map/map_services.dart';
 import 'package:property_management_app/features/map/map_tiles.dart';
 import 'package:property_management_app/features/map/paths.dart';
 import 'package:property_management_app/features/map/place_search.dart';
+import 'package:property_management_app/features/map/tile_client.dart';
 import 'package:property_management_app/features/properties/paths.dart';
 
 import 'support.dart';
@@ -356,6 +359,30 @@ void main() {
   ) async {
     expect(MapBase.satellite.layers(), hasLength(2));
     expect(MapBase.streets.layers(), hasLength(1));
+  });
+
+  testPage("says when the tile server can't be reached, until it can", (
+    tester,
+  ) async {
+    final tiles = TileClient(MockClient((_) async => Response('', 200)));
+    addTearDown(tiles.close);
+    await pumpRouted(
+      tester,
+      repository: repo,
+      location: '/map',
+      width: 1300,
+      mapServices: MapServices(tiles: false, tileClient: tiles),
+    );
+    const notice = 'Offline: showing imagery already seen';
+    expect(find.text(notice), findsNothing);
+
+    tiles.offline.value = true;
+    await tester.pump();
+    expect(find.text(notice), findsOneWidget);
+
+    tiles.offline.value = false;
+    await tester.pump();
+    expect(find.text(notice), findsNothing);
   });
 
   group('Camera', () {

@@ -7,6 +7,73 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-13 — Imagery already seen, offline
+
+### What prompted it
+
+Next on the way to a better map: working where there's no signal, which on
+a station is most of it. Downloading a property ahead of time waits on
+choosing an imagery provider whose terms allow it, so this session did the
+half that needed no decision: making imagery already seen dependable
+without a connection.
+
+### Found
+
+- flutter_map 8.4 keeps every tile it is shown on native platforms, up to
+  1 GB, but a kept tile past the freshness its server gave it is fetched
+  again, and when that fails it is drawn **blank**, not stale. Offline,
+  anything seen more than a few days ago was gone.
+- Moving the cache into application support, as first planned, would have
+  done harm. That directory is backed up: to iCloud on iOS, and on Android
+  by Auto Backup, which skips an app's whole backup past 25 MB, the
+  database with it.
+
+### Decided
+
+- **Answer a failed fetch as 304 Not Modified.** `TileClient` wraps the
+  tile layer's HTTP client. When the server can't be reached it answers
+  "not modified", and flutter_map's own loader draws the kept copy. That is
+  HTTP's `stale-if-error`. Its 304 carries the request's validators back,
+  so the next request online is still conditional. A tile never kept still
+  fails, and the map's background shows behind the shapes as before.
+- **Rejected: a long `overrideFreshAge`.** It would get the same offline by
+  never refreshing online for 90 days.
+- **The cache stays in the OS cache directory.** Clearing viewed tiles when
+  space runs low is what that directory is for. Downloading an area ahead
+  of time, which the user asks for, is different: it needs a directory the
+  OS won't clear, kept out of backups, and comes with that work.
+- **A notice says when the map can't reach its imagery**, under Find a
+  place, and what that leaves showing. In a browser, where nothing is kept
+  but the browser's own cache, it says the imagery can't load. When the
+  server answers again, the notice goes and the tile layers fetch again
+  whatever was left blank.
+- **A cancelled tile isn't a failure.** flutter_map cancels tiles scrolled
+  past, which `http` reports as `RequestAbortedException`, a
+  `ClientException`. It is passed through rather than marking the map
+  offline.
+
+### Tested
+
+`test/tile_client_test.dart` runs flutter_map's own tile loader, without a
+connection, against a kept tile a day stale. With `TileClient` it draws the
+tile. Swapped for a plain client, the same test fails, which was checked.
+That pins the one behaviour of flutter_map this depends on, so an upgrade
+that changes it fails there.
+
+A first version of that test hung: its completer was made in the test's
+fake-async zone and completed from the real one, so the result was queued
+where nothing ran it.
+
+### Open
+
+- Not yet tried on a device with the network off.
+- Every tile still tries the network first. With no network at all that
+  fails at once. On a weak signal it could wait for a timeout per tile. If
+  that shows up in use, skip the network for a short while after a failure.
+- Downloading an area ahead of time still waits on the imagery provider.
+
+---
+
 ## 2026-12-13 — The map's polish: glide, scale, lengths, keys, labels
 
 ### What prompted it

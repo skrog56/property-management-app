@@ -59,8 +59,10 @@ same commit — a deliberate act, never a side effect of another change.
     panel, goes to it if it is drawn, or to its property for a paddock not
     yet drawn. Anything else leaves the map where it is.
   - A property or paddock that is drawn has *Show on map* on its page.
-  - The map needs a connection for its imagery. Areas already seen may still
-    show without one.
+  - **Imagery already seen shows without a connection**, however long ago it
+    was seen, except in a browser. While the map can't reach its imagery, a
+    notice over it says so. Once it can again, anything left blank is
+    fetched.
 - **Drawing boundaries.** A property or paddock is drawn on the map,
   corner by corner, from *Draw* in the map's bar, *Draw boundary* or *Redraw
   boundary* beside its details, or *Draw on map* on its page while it has

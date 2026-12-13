@@ -623,31 +623,50 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     final view = Stack(
       children: [
         Positioned.fill(child: _map(map, base)),
-        if (widget.services.places case final places? when draft == null)
-          PositionedDirectional(
-            top: 12,
-            start: 12,
-            // Clear of the controls.
-            end: 76,
-            child: Align(
-              alignment: AlignmentDirectional.topStart,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
-                child: PlaceFinder(
-                  search: places,
-                  near: () => _camera.camera.visibleBounds,
-                  onFound: (place) => _glide.fit(
-                    CameraFit.bounds(
-                      bounds: place.bounds,
-                      padding: const EdgeInsets.all(48),
-                      maxZoom: 15,
+        PositionedDirectional(
+          top: 12,
+          start: 12,
+          // Clear of the controls.
+          end: 76,
+          child: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (widget.services.places case final places?
+                      when draft == null)
+                    PlaceFinder(
+                      search: places,
+                      near: () => _camera.camera.visibleBounds,
+                      onFound: (place) => _glide.fit(
+                        CameraFit.bounds(
+                          bounds: place.bounds,
+                          padding: const EdgeInsets.all(48),
+                          maxZoom: 15,
+                        ),
+                        instant: _still,
+                      ),
                     ),
-                    instant: _still,
-                  ),
-                ),
+                  if (widget.services.tileClient case final client?)
+                    ValueListenableBuilder(
+                      valueListenable: client.offline,
+                      builder: (context, offline, _) => offline
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: _OfflineNotice(
+                                keepsTiles: client.keepsTiles,
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                ],
               ),
             ),
           ),
+        ),
         PositionedDirectional(
           top: 12,
           end: 12,
@@ -816,7 +835,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         },
       ),
       children: [
-        if (widget.services.tiles) ...base.layers(),
+        if (widget.services.tiles)
+          ...base.layers(
+            client: widget.services.tileClient,
+            reset: widget.services.tileClient?.reconnected,
+          ),
         Builder(
           builder: (context) => draft != null
               ? PolygonLayer<MapItem>(polygons: shapes(MapCamera.of(context)))
@@ -1121,6 +1144,46 @@ class _PropertyLabel extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: style,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Says the tile server can't be reached, and what that leaves showing.
+class _OfflineNotice extends StatelessWidget {
+  const _OfflineNotice({required this.keepsTiles});
+
+  /// Whether tiles already seen are kept, as they are but in a browser.
+  final bool keepsTiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Material(
+        shape: const StadiumBorder(),
+        elevation: 2,
+        color: colors.surfaceContainer,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 14, 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.cloud_off, size: 18, color: colors.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  keepsTiles
+                      ? 'Offline: showing imagery already seen'
+                      : 'Offline: imagery can’t load',
+                  style: theme.textTheme.labelLarge,
+                ),
+              ),
+            ],
           ),
         ),
       ),
