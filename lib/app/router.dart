@@ -18,6 +18,7 @@ import '../features/tags/paths.dart';
 import '../features/tags/tags_browser.dart';
 import '../features/templates/templates_page.dart';
 import '../shell/adaptive_scaffold.dart';
+import '../shell/full_screen/full_screen.dart';
 import '../shell/tier_route.dart';
 import '../shell/trail_bar.dart';
 
@@ -230,6 +231,9 @@ GoRouter buildRouter({
     mapServices: mapServices ?? MapServices.online(),
   );
 
+  // Offered by the map, and put away again with it.
+  final fullScreen = FullScreen();
+
   return GoRouter(
     initialLocation: initialLocation,
     onException: (_, _, router) => router.go(homePath),
@@ -238,7 +242,7 @@ GoRouter buildRouter({
         builder: (context, state, shell) {
           final settings = RepositoryScope.of(context).settings;
           return ListenableBuilder(
-            listenable: settings,
+            listenable: Listenable.merge([settings, fullScreen]),
             builder: (context, _) {
               // Every branch stays, so a link to a tag still opens its page
               // while Tags is not offered.
@@ -247,38 +251,45 @@ GoRouter buildRouter({
                   if (settings.usesTags || e.route.path != tagsPath) i,
               ];
               final selected = shown.indexOf(shell.currentIndex);
-              return AdaptiveScaffold(
-                destinations: [for (final i in shown) entries[i].destination],
-                selectedIndex: selected == -1 ? null : selected,
-                // Reselecting the current destination returns to its top.
-                onDestinationSelected: (slot) => shell.goBranch(
-                  shown[slot],
-                  initialLocation: shown[slot] == shell.currentIndex,
-                ),
-                appBar: switch (entries[shell.currentIndex]) {
-                  (:final route, destination: _)
-                      when _drawOwnBar.contains(route.path) =>
-                    null,
-                  (:final destination, :final route) => TrailBar(
-                    _trailTo(destination, route.path),
-                    actions: [
-                      if (route.path == homePath || route.path == activityPath)
-                        BarAction(
-                          icon: Icons.download_outlined,
-                          label: 'Export',
-                          onPressed: (context) => context.go(
-                            exportLocation(
-                              paddockId: route.path == activityPath
-                                  ? state.uri.queryParameters['paddock']
-                                  : null,
+              return FullScreenScope(
+                notifier: fullScreen,
+                child: AdaptiveScaffold(
+                  fullScreen:
+                      fullScreen.on &&
+                      entries[shell.currentIndex].route.path == mapPath,
+                  destinations: [for (final i in shown) entries[i].destination],
+                  selectedIndex: selected == -1 ? null : selected,
+                  // Reselecting the current destination returns to its top.
+                  onDestinationSelected: (slot) => shell.goBranch(
+                    shown[slot],
+                    initialLocation: shown[slot] == shell.currentIndex,
+                  ),
+                  appBar: switch (entries[shell.currentIndex]) {
+                    (:final route, destination: _)
+                        when _drawOwnBar.contains(route.path) =>
+                      null,
+                    (:final destination, :final route) => TrailBar(
+                      _trailTo(destination, route.path),
+                      actions: [
+                        if (route.path == homePath ||
+                            route.path == activityPath)
+                          BarAction(
+                            icon: Icons.download_outlined,
+                            label: 'Export',
+                            onPressed: (context) => context.go(
+                              exportLocation(
+                                paddockId: route.path == activityPath
+                                    ? state.uri.queryParameters['paddock']
+                                    : null,
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                },
-                title: appTitle,
-                body: shell,
+                      ],
+                    ),
+                  },
+                  title: appTitle,
+                  body: shell,
+                ),
               );
             },
           );

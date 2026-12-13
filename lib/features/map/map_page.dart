@@ -14,6 +14,7 @@ import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../shell/breakpoints.dart';
 import '../../shell/form_dialog.dart';
+import '../../shell/full_screen/full_screen.dart';
 import '../../shell/search_picker.dart';
 import '../properties/name_dialog.dart';
 import 'boundary_draft.dart';
@@ -627,6 +628,13 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   KeyEventResult _drawKey(FocusNode node, KeyEvent event) {
     final draft = _drawing ? _draft : null;
     final editing = draft ?? _measure;
+    if (editing == null &&
+        event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape &&
+        (_fullScreen?.on ?? false)) {
+      _fullScreen!.on = false;
+      return KeyEventResult.handled;
+    }
     if (editing == null || event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final keys = HardwareKeyboard.instance;
@@ -662,9 +670,22 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     return KeyEventResult.ignored;
   }
 
+  /// The shell's, which the map offers and puts away again.
+  FullScreen? get _fullScreen => FullScreenScope.maybeOf(context);
+
   @override
   Widget build(BuildContext context) {
     final settings = _repository!.settings;
+    final fullScreen = _fullScreen;
+    // Left for another page, by a link from the details, the map gives the
+    // whole screen back.
+    if (fullScreen != null &&
+        fullScreen.on &&
+        !TickerMode.valuesOf(context).enabled) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => fullScreen.on = false,
+      );
+    }
 
     return StreamBuilder<Overview>(
       stream: _overview,
@@ -707,18 +728,23 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           child: page,
         );
         // The system's back undoes what the map is doing before it leaves:
-        // drawing, then measuring, then what is chosen. The bar's crumbs ask
-        // through mayLeave.
+        // drawing, then measuring, then what is chosen, then full screen.
         return PopScope(
-          canPop: !_drawing && _measure == null && _chosen == null,
+          canPop:
+              !_drawing &&
+              _measure == null &&
+              _chosen == null &&
+              !(fullScreen?.on ?? false),
           onPopInvokedWithResult: (popped, _) async {
             if (popped) return;
             if (_drawing) {
               if (await _mayStopDrawing() && mounted) _go(_chosen);
             } else if (_measure != null) {
               setState(_endMeasure);
-            } else {
+            } else if (_chosen != null) {
               _go(null, fit: false);
+            } else {
+              fullScreen?.on = false;
             }
           },
           child: keyed,
@@ -881,6 +907,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                     () => _measure == null ? _startMeasure(map) : _endMeasure(),
                   ),
             measuring: _measure != null,
+            fullScreen: _fullScreen?.on,
+            onFullScreen: () {
+              final fullScreen = _fullScreen;
+              if (fullScreen != null) fullScreen.on = !fullScreen.on;
+            },
             actions: [
               if (!_drawing && map.properties.isNotEmpty) ...[
                 IconButton(
@@ -1582,6 +1613,8 @@ class _MapControls extends StatelessWidget {
     required this.located,
     required this.onMeasure,
     required this.measuring,
+    required this.fullScreen,
+    required this.onFullScreen,
     required this.actions,
   });
 
@@ -1597,6 +1630,10 @@ class _MapControls extends StatelessWidget {
   /// Null while drawing, which measures as it goes.
   final VoidCallback? onMeasure;
   final bool measuring;
+
+  /// Null where the page can't have the whole screen.
+  final bool? fullScreen;
+  final VoidCallback onFullScreen;
 
   /// What adds to the farm, apart from what moves the view.
   final List<Widget> actions;
@@ -1645,6 +1682,12 @@ class _MapControls extends StatelessWidget {
             icon: const Icon(Icons.straighten),
             onPressed: onMeasure,
           ),
+          if (fullScreen case final on?)
+            IconButton(
+              tooltip: on ? 'Exit full screen (Esc)' : 'Full screen',
+              icon: Icon(on ? Icons.fullscreen_exit : Icons.fullscreen),
+              onPressed: onFullScreen,
+            ),
         ]),
         if (actions.isNotEmpty) ...[const SizedBox(height: 12), group(actions)],
       ],

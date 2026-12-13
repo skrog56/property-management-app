@@ -452,6 +452,122 @@ void main() {
     expect(MapBase.satellite.layers(placeNames: false), hasLength(1));
   });
 
+  group('Full screen', () {
+    /// The system UI modes asked for, in order.
+    List<String> recordSystemUi(WidgetTester tester) {
+      final modes = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          switch (call.method) {
+            case 'SystemChrome.setEnabledSystemUIMode':
+              modes.add(call.arguments as String);
+            case 'SystemChrome.setEnabledSystemUIOverlays':
+              modes.add('bars shown');
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      return modes;
+    }
+
+    for (final (width, navigation) in [
+      (360.0, NavigationBar),
+      (1300.0, NavigationRail),
+    ]) {
+      testPage('puts the navigation away at $width dp, keeping the map', (
+        tester,
+      ) async {
+        final modes = recordSystemUi(tester);
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?paddock=$northFlat',
+          width: width,
+        );
+        final rail = width > 840
+            ? find.text('Activity')
+            : find.byType(navigation);
+        expect(rail, findsWidgets);
+
+        await tester.tap(find.byTooltip('Full screen'));
+        await settle(tester);
+
+        expect(rail, findsNothing);
+        expect(chosenOn(tester), PaddockItem(northFlat));
+        expect(modes, ['SystemUiMode.immersiveSticky']);
+        // From the window's edge.
+        expect(tester.getTopLeft(find.byType(FlutterMap)).dx, 0);
+
+        await tester.tap(find.byTooltip('Exit full screen (Esc)'));
+        await settle(tester);
+        expect(rail, findsWidgets);
+        expect(chosenOn(tester), PaddockItem(northFlat));
+        expect(modes, ['SystemUiMode.immersiveSticky', 'bars shown']);
+      });
+    }
+
+    testPage('Esc leaves it', (tester) async {
+      recordSystemUi(tester);
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+      await tester.tap(find.byTooltip('Full screen'));
+      await settle(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle(tester);
+
+      expect(find.byTooltip('Full screen'), findsOneWidget);
+      expect(find.text('Activity'), findsOneWidget);
+    });
+
+    testPage('back clears what is chosen, then leaves it', (tester) async {
+      recordSystemUi(tester);
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 360,
+      );
+      await tester.tap(find.byTooltip('Full screen'));
+      await settle(tester);
+
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(chosenOn(tester), isNull);
+      expect(find.byType(NavigationBar), findsNothing);
+
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(MapPage), findsOneWidget);
+    });
+
+    testPage('leaving the map by a link gives the screen back', (tester) async {
+      final modes = recordSystemUi(tester);
+      final router = await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 1300,
+      );
+      await tester.tap(find.byTooltip('Full screen'));
+      await settle(tester);
+
+      await tester.tap(find.text('Open paddock'));
+      await settle(tester);
+
+      expect(location(router), paddockPath(property, northFlat));
+      expect(find.text('Activity'), findsOneWidget);
+      expect(modes.last, 'bars shown');
+    });
+  });
+
   group('Colour by', () {
     Polygon<MapItem> shapeOf(WidgetTester tester, String paddock) => tester
         .widget<PolygonLayer<MapItem>>(find.byType(PolygonLayer<MapItem>))

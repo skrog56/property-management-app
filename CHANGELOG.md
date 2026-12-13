@@ -54,6 +54,11 @@ same commit — a deliberate act, never a side effect of another change.
     straight there when the device asks for reduced motion, and a drag or
     pinch takes over at once. Quick presses of zoom add up.
   - A scale bar sits in the map's bottom corner.
+  - **Full screen**, from the map's controls, puts the app's navigation and
+    header away so the map has the whole window. In a browser it takes the
+    browser full screen too, and on a phone it hides the status and
+    navigation bars. The same control, Esc or Back leaves it, as does
+    opening a page from the map.
   - With a mouse, pointing at a shape shows its head, mobs and area.
   - A tap chooses a property or paddock, outlined in amber, a colour nothing
     else on the map uses, and shows its details: beside the map on a wide

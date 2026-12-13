@@ -7,6 +7,57 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-14 — Full screen for the map
+
+### What prompted it
+
+The user wanted the map able to use every pixel. With its bar already gone,
+what remained was the shell's rail or bottom bar, the wide layouts' header,
+and outside the app, the browser's toolbar or a phone's system bars.
+
+### Done
+
+- **`FullScreen`** (`lib/shell/full_screen/`), a notifier the router
+  creates and provides through `FullScreenScope`. The map offers it as a
+  control; the shell honours it only while the map is the page shown, by
+  `AdaptiveScaffold(fullScreen:)` leaving out its navigation and header.
+- **The page keeps its state.** The page's slot in the rail layout's row is
+  keyed, so the rail going leaves it in place; a test chooses a paddock,
+  goes full screen and back, and finds it still chosen.
+- **Outside the app:** on Android and iOS, `SystemChrome` immersive sticky
+  mode, and the bars back on leaving. In a browser, the Fullscreen API
+  through `dart:js_interop`, behind the same conditional import pattern as
+  the database connection, and a `fullscreenchange` listener so the app
+  follows when the browser's own Esc leaves first. Desktop windows are left
+  as they are.
+- **Ways out:** the control, Esc (when not drawing or measuring, whose Esc
+  comes first), Back after it has cleared drawing, measuring and what is
+  chosen, and the map going offstage, as *Open paddock* does.
+
+### Decided, and why
+
+- **No new dependency.** Desktop full screen would need `window_manager`,
+  which supports only the three desktops; a plugin that misses a target is
+  exactly what the dependency rule guards against. The browser needed no
+  `package:web` either: three `@JS` members do it.
+- **The platform check for the phone's bars is not a layout decision.**
+  Only Android and iOS answer `setEnabledSystemUIMode`; the desktop
+  embedders throw for want of it.
+- **Safari on an iPhone has no Fullscreen API** for a page, so there the
+  app's own navigation goes and the browser's stays. That's checked for,
+  not assumed.
+- **Not kept between visits, and not in the URL.** It is a way of looking,
+  not a place.
+
+### Open
+
+- Desktop full screen, if anyone asks: `window_manager`, behind a
+  conditional import, with the dependency rule reopened.
+- The browser branch is compiled by `flutter build web` but not run by any
+  test; it needs a look in Chrome and Firefox.
+
+---
+
 ## 2026-12-13 — The map is one page
 
 ### What prompted it

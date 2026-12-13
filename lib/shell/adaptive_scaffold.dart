@@ -36,6 +36,7 @@ class AdaptiveScaffold extends StatelessWidget {
     required this.body,
     this.appBar,
     this.title,
+    this.fullScreen = false,
   });
 
   final List<AppDestination> destinations;
@@ -53,6 +54,10 @@ class AdaptiveScaffold extends StatelessWidget {
   /// the page's own bar already holds the top of a small screen.
   final String? title;
 
+  /// Puts the navigation and header away, leaving [body] the whole window.
+  /// [body] keeps its place, so the page beneath keeps its state.
+  final bool fullScreen;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -61,22 +66,26 @@ class AdaptiveScaffold extends StatelessWidget {
 
         if (sizeClass.usesBottomBar) {
           return Scaffold(
-            appBar: appBar,
+            appBar: fullScreen ? null : appBar,
             body: body,
-            bottomNavigationBar: _BottomBar(
-              destinations: destinations,
-              selectedIndex: selectedIndex,
-              onDestinationSelected: onDestinationSelected,
-            ),
+            bottomNavigationBar: fullScreen
+                ? null
+                : _BottomBar(
+                    destinations: destinations,
+                    selectedIndex: selectedIndex,
+                    onDestinationSelected: onDestinationSelected,
+                  ),
           );
         }
 
         final appTitle = title;
         return Scaffold(
-          appBar: appTitle == null ? null : _Header(appTitle),
+          appBar: appTitle == null || fullScreen ? null : _Header(appTitle),
           body: Row(
             children: [
-              if (sizeClass.usesExtendedRail)
+              if (fullScreen)
+                const SizedBox.shrink()
+              else if (sizeClass.usesExtendedRail)
                 ExtendedRail(
                   destinations: destinations,
                   selectedIndex: selectedIndex,
@@ -99,11 +108,13 @@ class AdaptiveScaffold extends StatelessWidget {
                       ),
                   ],
                 ),
-              const VerticalDivider(width: 1, thickness: 1),
+              if (!fullScreen) const VerticalDivider(width: 1, thickness: 1),
               // The bar sits beside the rail, over the content only, matching
-              // pages that draw their own.
+              // pages that draw their own. Keyed, so the rail going leaves it
+              // where it is.
               Expanded(
-                child: appBar == null
+                key: const ValueKey('page'),
+                child: appBar == null || fullScreen
                     ? body
                     : Scaffold(appBar: appBar, body: body),
               ),
