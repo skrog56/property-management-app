@@ -13,7 +13,9 @@ extension BoundaryFit on Boundary {
   /// rounded when stored still fit.
   List<List<LatLng>> partsOutside(Boundary other) {
     final plane = _Plane(other.corners.first);
-    final rest = plane.polygon(corners).difference(plane.polygon(other.corners));
+    final rest = plane
+        .polygon(corners)
+        .difference(plane.polygon(other.corners));
     return [
       for (final region in rest.regions)
         if (plane.squareMetres(region) >= _speck) plane.ring(region),
@@ -21,6 +23,36 @@ extension BoundaryFit on Boundary {
   }
 
   bool liesWithin(Boundary other) => partsOutside(other).isEmpty;
+
+  /// The parts of this boundary inside [other]: none where they only share
+  /// an edge, to within a few centimetres.
+  List<List<LatLng>> partsInside(Boundary other) {
+    final plane = _Plane(other.corners.first);
+    final shared = plane
+        .polygon(corners)
+        .intersect(plane.polygon(other.corners));
+    return [
+      for (final region in shared.regions)
+        if (plane.squareMetres(region) >= _speck) plane.ring(region),
+    ];
+  }
+
+  /// This boundary with [others] cut out of it. Null where what is left
+  /// isn't one piece without holes, as one inside it would leave.
+  Boundary? trimmedBy(Iterable<Boundary> others) {
+    final plane = _Plane(corners.first);
+    var rest = plane.polygon(corners);
+    for (final other in others) {
+      rest = rest.difference(plane.polygon(other.corners));
+    }
+    final regions = [
+      for (final region in rest.regions)
+        if (plane.squareMetres(region) >= _speck) region,
+    ];
+    if (regions.length != 1) return null;
+    final ring = plane.ring(regions.single);
+    return Boundary.faultIn(ring) == null ? Boundary(ring) : null;
+  }
 
   /// This boundary widened to take in all of [others], and any gap they
   /// enclose with it. Null where one doesn't meet it, which would leave it

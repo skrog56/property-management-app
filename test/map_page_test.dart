@@ -478,6 +478,83 @@ void main() {
     });
   });
 
+  group('Measure', () {
+    for (final width in [360.0, 1300.0]) {
+      testPage(
+        'a distance, then an area, choosing nothing on the way, at $width dp',
+        (tester) async {
+          final router = await pumpRouted(
+            tester,
+            repository: repo,
+            location: '/map',
+            width: width,
+          );
+          final panel = find.byType(MeasurePanel);
+          Finder reading(String text) =>
+              find.descendant(of: panel, matching: find.text(text));
+
+          await tester.tap(find.byTooltip('Measure'));
+          await drain(tester);
+          expect(reading('Tap the map to measure'), findsOneWidget);
+
+          // Both on North Flat, which a tap would otherwise choose.
+          const a = LatLng(_south + 0.015, _west + 0.005);
+          const b = LatLng(_south + 0.015, _west + 0.015);
+          for (final point in [a, b]) {
+            await tester.tapAt(onScreen(tester, point));
+            await drain(tester);
+          }
+          expect(location(router), '/map');
+          expect(
+            reading(formatLength(Boundary.metresBetween(a, b))),
+            findsOneWidget,
+          );
+
+          await tester.tap(find.text('Area'));
+          await drain(tester);
+          expect(reading('Tap at least three points'), findsOneWidget);
+          await tester.tapAt(
+            onScreen(tester, const LatLng(_south + 0.012, _west + 0.01)),
+          );
+          await drain(tester);
+          expect(
+            find.descendant(
+              of: panel,
+              matching: find.textContaining(' ha · perimeter '),
+            ),
+            findsOneWidget,
+          );
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await drain(tester);
+          expect(panel, findsNothing);
+          await tester.tapAt(onScreen(tester, a));
+          await settle(tester);
+          expect(location(router), '/map?paddock=$northFlat');
+        },
+      );
+    }
+
+    testPage('is put away when drawing starts', (tester) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+
+      await tester.tap(find.byTooltip('Measure'));
+      await drain(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'New paddock'));
+      await settle(tester);
+
+      expect(find.byType(MeasurePanel), findsNothing);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.straighten),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+  });
+
   testPage('removing a boundary keeps the area', (tester) async {
     final before = await repo.paddocksIn(property);
     final hectares = before.firstWhere((p) => p.id == northFlat).hectares;
@@ -512,6 +589,19 @@ void main() {
 
     Future<void> tapMap(WidgetTester tester, double dx, double dy) async {
       await tester.tapAt(at(tester, dx, dy));
+      await drain(tester);
+    }
+
+    /// A triangle in the property's south-east quarter, which no paddock
+    /// covers.
+    const clear = [
+      LatLng(_south + 0.002, _west + 0.012),
+      LatLng(_south + 0.002, _west + 0.018),
+      LatLng(_south + 0.008, _west + 0.015),
+    ];
+
+    Future<void> tapAt(WidgetTester tester, LatLng at) async {
+      await tester.tapAt(onScreen(tester, at));
       await drain(tester);
     }
 
@@ -578,11 +668,11 @@ void main() {
           expect(find.text('Add at least three corners'), findsOneWidget);
           expect(save(tester).onPressed, isNull);
 
-          await tapMap(tester, -60, -60);
-          await tapMap(tester, 60, -60);
+          await tapAt(tester, clear[0]);
+          await tapAt(tester, clear[1]);
           expect(find.bySemanticsLabel('Corner 2'), findsOneWidget);
           expect(find.text('Add at least three corners'), findsOneWidget);
-          await tapMap(tester, 0, 60);
+          await tapAt(tester, clear[2]);
 
           expect(find.text('Add at least three corners'), findsNothing);
           expect(
@@ -673,13 +763,13 @@ void main() {
           location: '/map?paddock=$houseYards&draw=1',
           width: 1300,
         );
-        await tapMap(tester, -60, -60);
-        await tapMap(tester, 60, -60);
+        await tapAt(tester, clear[0]);
+        await tapAt(tester, clear[1]);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await settle(tester);
         expect(location(router), contains('draw=1'), reason: 'two corners');
 
-        await tapMap(tester, 0, 60);
+        await tapAt(tester, clear[2]);
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await settle(tester);
 
@@ -859,31 +949,32 @@ void main() {
         location: '/map?paddock=$houseYards&draw=1',
         width: 1300,
       );
-      const southWest = LatLng(_south, _west);
-      const west = LatLng(_south + 0.006, _west);
+      // In the south-east quarter, which no paddock covers.
+      const southEast = LatLng(_south, _west + 0.02);
+      const east = LatLng(_south + 0.006, _west + 0.02);
 
       // Each a few pixels inside the property, which is within reach.
-      await tester.tapAt(onScreen(tester, southWest) + const Offset(8, -8));
+      await tester.tapAt(onScreen(tester, southEast) + const Offset(-8, -8));
       await drain(tester);
-      await tester.tapAt(onScreen(tester, west) + const Offset(9, 0));
+      await tester.tapAt(onScreen(tester, east) + const Offset(-9, 0));
       await drain(tester);
-      await tapMap(tester, 40, 40);
+      await tapAt(tester, const LatLng(_south + 0.004, _west + 0.014));
 
       expect(
         tester.getCenter(find.bySemanticsLabel('Corner 1')),
-        offsetMoreOrLessEquals(onScreen(tester, southWest), epsilon: 0.01),
+        offsetMoreOrLessEquals(onScreen(tester, southEast), epsilon: 0.01),
       );
       expect(
         tester.getCenter(find.bySemanticsLabel('Corner 2')).dx,
-        moreOrLessEquals(onScreen(tester, west).dx, epsilon: 0.01),
+        moreOrLessEquals(onScreen(tester, east).dx, epsilon: 0.01),
       );
       expect(find.textContaining('outside'), findsNothing);
 
       await tester.tap(find.text('Save'));
       await settle(tester);
       final corners = (await yards()).shape!.corners;
-      expect(corners, contains(southWest));
-      expect(corners.where((c) => c.longitude == _west), hasLength(2));
+      expect(corners, contains(southEast));
+      expect(corners.where((c) => c.longitude == _west + 0.02), hasLength(2));
     });
 
     testPage('a paddock past its property asks to widen it, or keep drawing', (
@@ -1062,32 +1153,184 @@ void main() {
       expect(location(router), '/map');
     });
 
-    testPage("the bar's Draw finds a paddock by name and draws it", (
+    testPage("a corner put near a neighbour's edge goes onto it", (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$houseYards&draw=1',
+        width: 1300,
+      );
+      // North Flat's south edge runs along the middle of the property.
+      const onNorthFlat = LatLng(_south + 0.01, _west + 0.015);
+
+      await tester.tapAt(onScreen(tester, onNorthFlat) + const Offset(0, 9));
+      await drain(tester);
+
+      expect(
+        tester.getCenter(find.bySemanticsLabel('Corner 1')).dy,
+        // Markers sit on whole pixels.
+        moreOrLessEquals(onScreen(tester, onNorthFlat).dy, epsilon: 0.1),
+      );
+    });
+
+    testPage('a paddock over its neighbour is trimmed back to it, if asked', (
       tester,
     ) async {
       final router = await pumpRouted(
         tester,
         repository: repo,
-        location: '/map',
+        location: '/map?paddock=$houseYards&draw=1',
         width: 1300,
       );
+      // A triangle in the south-east quarter, its point across North Flat's
+      // south edge.
+      for (final corner in const [
+        LatLng(_south + 0.004, _west + 0.012),
+        LatLng(_south + 0.004, _west + 0.018),
+        LatLng(_south + 0.013, _west + 0.015),
+      ]) {
+        await tapAt(tester, corner);
+      }
+      expect(find.text('It overlaps North Flat'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(TextButton, 'Draw'));
+      await tester.tap(find.text('Save'));
       await settle(tester);
-      expect(find.text('Choose a property or paddock'), findsOneWidget);
+      expect(
+        find.text('Part of House Yards overlaps North Flat'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Keep drawing'));
+      await settle(tester);
+      expect((await yards()).boundary, isNull);
 
-      final field = find.widgetWithText(TextField, 'Property or paddock');
-      await tester.tap(field);
-      await drain(tester);
-      await tester.enterText(field, 'yards');
-      await drain(tester);
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await drain(tester);
-      await tester.tap(find.widgetWithText(FilledButton, 'Draw'));
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      await tester.tap(find.text('Trim to fit'));
       await settle(tester);
 
-      expect(location(router), '/map?paddock=$houseYards&draw=1');
-      expect(find.text('Boundary of House Yards'), findsOneWidget);
+      final saved = (await yards()).shape!;
+      expect(saved.partsInside(_rectangle(0.01, 0, 0.01, 0.02)), isEmpty);
+      expect(saved.liesWithin(_rectangle(0, 0, 0.02, 0.02)), isTrue);
+      // Its point is cut off, so it has a flat top along North Flat.
+      expect(saved.corners, hasLength(4));
+      expect(location(router), '/map?paddock=$houseYards');
+    });
+
+    group('New paddock', () {
+      testPage('draws in the property of what is chosen, and is named last', (
+        tester,
+      ) async {
+        final router = await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?paddock=$northFlat',
+          width: 1300,
+        );
+
+        await tester.tap(find.widgetWithText(TextButton, 'New paddock'));
+        await settle(tester);
+        expect(location(router), '/map?property=$property&draw=new');
+        expect(find.text('Drawing a new paddock'), findsOneWidget);
+        expect(find.text('New paddock in Riverbend Downs'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('New paddock'),
+          ),
+          findsOneWidget,
+        );
+
+        for (final corner in clear) {
+          await tapAt(tester, corner);
+        }
+        await tester.tap(find.text('Save'));
+        await settle(tester);
+        expect(find.text('Name the new paddock'), findsOneWidget);
+        await tester.enterText(find.byType(TextField).last, 'Lane');
+        await tester.tap(find.text('Create'));
+        await settle(tester);
+
+        final lane = (await repo.paddocksIn(
+          property,
+        )).singleWhere((p) => p.name == 'Lane');
+        expect(lane.shape!.corners, hasLength(3));
+        expect(lane.hectares, closeTo(lane.shape!.hectares, 1e-9));
+        expect(location(router), '/map?paddock=${lane.id}');
+      });
+
+      testPage('names nothing until it fits', (tester) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?property=$property&draw=new',
+          width: 1300,
+        );
+        for (final corner in const [
+          LatLng(_south + 0.004, _west + 0.012),
+          LatLng(_south + 0.004, _west + 0.018),
+          LatLng(_south + 0.013, _west + 0.015),
+        ]) {
+          await tapAt(tester, corner);
+        }
+
+        await tester.tap(find.text('Save'));
+        await settle(tester);
+        expect(
+          find.text('Part of the new paddock overlaps North Flat'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Keep drawing'));
+        await settle(tester);
+
+        expect(find.text('Name the new paddock'), findsNothing);
+        expect(await repo.paddocksIn(property), hasLength(3));
+      });
+
+      testPage('with nothing chosen, goes straight to the only property', (
+        tester,
+      ) async {
+        final router = await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map',
+          width: 1300,
+        );
+
+        await tester.tap(find.widgetWithText(TextButton, 'New paddock'));
+        await settle(tester);
+
+        expect(location(router), '/map?property=$property&draw=new');
+      });
+
+      testPage('with nothing chosen among several, asks which property', (
+        tester,
+      ) async {
+        await repo.createProperty('Glenmore');
+        final router = await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map',
+          width: 1300,
+        );
+
+        await tester.tap(find.widgetWithText(TextButton, 'New paddock'));
+        await settle(tester);
+        expect(find.text('Choose its property'), findsOneWidget);
+
+        final field = find.widgetWithText(TextField, 'Property');
+        await tester.tap(field);
+        await drain(tester);
+        await tester.enterText(field, 'river');
+        await drain(tester);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await drain(tester);
+        await tester.tap(find.widgetWithText(FilledButton, 'Draw'));
+        await settle(tester);
+
+        expect(location(router), '/map?property=$property&draw=new');
+      });
     });
 
     testPage('a link to draw something removed says it is gone', (

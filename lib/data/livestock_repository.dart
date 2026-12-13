@@ -1454,8 +1454,8 @@ class LivestockRepository {
 
   /// Boundaries for [propertyId] and its paddocks, and paddocks new with
   /// them, written together or not at all: a paddock and the property widened
-  /// to take it in, or what a file held.
-  Future<void> setBoundaries(
+  /// to take it in, or what a file held. Returns the new paddocks' ids.
+  Future<List<String>> setBoundaries(
     String propertyId, {
     Boundary? property,
     Map<String, Boundary> paddocks = const {},
@@ -1465,9 +1465,10 @@ class LivestockRepository {
     for (final MapEntry(key: id, value: boundary) in paddocks.entries) {
       await setPaddockBoundary(id, boundary);
     }
-    for (final (name, boundary) in newPaddocks) {
-      await createPaddock(propertyId, name, boundary: boundary);
-    }
+    return [
+      for (final (name, boundary) in newPaddocks)
+        await createPaddock(propertyId, name, boundary: boundary),
+    ];
   });
 
   Future<List<Property>> properties() =>

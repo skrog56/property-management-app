@@ -89,11 +89,14 @@ lib/
     map/              Every drawn property and paddock over satellite or
                       streets tiles (MapBase, the one place they're defined),
                       chosen by tap or `?property=` / `?paddock=` on its
-                      URL, and `&draw=1` while its boundary is drawn
-                      (DrawBanner and a frame mark it, and BoundaryDraft
-                      holds the corners and their undo, what
-                      they must lie within or take in, and its guides,
-                      which `snapToGuides` puts a corner onto);
+                      URL, and `&draw=1` while its boundary is drawn or
+                      `&draw=new` while a new paddock is drawn in the
+                      chosen property (DrawBanner and a frame mark it,
+                      and BoundaryDraft holds the corners and their
+                      undo, what they must lie within, take in or keep
+                      clear of, and its guides, which `snapToGuides`
+                      puts a corner onto); Measure, a BoundaryDraft
+                      that is never saved, in MeasurePanel;
                       CameraGlide, which every move the app makes
                       goes through rather than `fitCamera` or `move`,
                       so the camera glides, or cuts when motion is
@@ -334,6 +337,11 @@ on it, so a corner snapped there still fits once both are rounded to seven
 places. Write the paddock and the widened property together, through
 `setBoundaries`. Boundaries saved before the rule may break it; nothing
 checks them until they are redrawn.
+
+**A drawn paddock doesn't overlap its neighbours.** Drawing one, new or
+redrawn, checks it with `partsInside` against the property's other drawn
+paddocks and offers `trimmedBy`, cut back to their edges, before the
+property check, with the same 5 cm. Importing doesn't check this yet.
 
 **Tags turned off hide only the ways in**: the Tags destination, Home's tile,
 an intake's tag field and a mob's *Add tags*. Anything that shows tags already

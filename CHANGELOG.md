@@ -64,9 +64,12 @@ same commit — a deliberate act, never a side effect of another change.
     notice over it says so. Once it can again, anything left blank is
     fetched.
 - **Drawing boundaries.** A property or paddock is drawn on the map,
-  corner by corner, from *Draw* in the map's bar, *Draw boundary* or *Redraw
-  boundary* beside its details, or *Draw on map* on its page while it has
-  none.
+  corner by corner, from *Draw boundary* or *Redraw boundary* beside its
+  details, or *Draw on map* on its page while it has none.
+  - **New paddock** in the map's bar draws a paddock that doesn't exist yet,
+    in the property of whatever is chosen, the only property, or the one
+    asked for. Its name is asked for on *Save*, and its area comes from
+    what was drawn.
   - **Drawing looks unlike browsing.** While a boundary is drawn, a banner
     across the top of the map names it and holds *Cancel* and *Save*, with
     what stops saving beneath its name, and the map is framed in the same
@@ -88,9 +91,19 @@ same commit — a deliberate act, never a side effect of another change.
     keep drawing. A property drawn short of its paddocks asks the same, to
     widen what was drawn around them. A paddock that doesn't meet its
     property at all can't be taken in.
+  - **Paddocks don't overlap.** A corner put or dragged near another
+    paddock in the same property snaps onto its edge or corner too, and a
+    property's corners snap to neighbouring properties. Any part of a
+    paddock over its neighbour shows in red, and saving it offers to trim
+    it back to the neighbour's edge or keep drawing. One that trimming
+    would cut in two, or leave around a hole, can't be trimmed.
   - **A paddock's area comes from its boundary**: saving one sets the area,
     and says beforehand what it will be. A property's area is its boundary's.
   - Cancel, back or a crumb asks before discarding what is drawn.
+- **Measure** on the map's controls measures a distance along the points
+  tapped, or the area and perimeter they enclose, and saves nothing. Points
+  snap to whatever is drawn, and taps on a shape measure rather than choose
+  it. *Undo*, *Clear* and *Done* sit with the reading, and Esc ends it.
 - **Find a place.** A search over the map finds a town, road or landmark
   in Australia by name, nearest the view first, and moves the map to the one
   chosen. It searches when asked, by Enter or the keyboard's search key,

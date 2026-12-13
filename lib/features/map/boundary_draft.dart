@@ -4,12 +4,44 @@ import 'package:latlong2/latlong.dart';
 import '../../data/boundary.dart';
 import '../../data/boundary_fit.dart';
 
+/// What lies where it shouldn't as a [BoundaryDraft] stands.
+class Strays {
+  const Strays({
+    this.outside = const [],
+    this.held = const [],
+    this.heldOut = const [],
+    this.overlapped = const [],
+    this.overlaps = const [],
+  });
+
+  /// Its parts outside the property it must lie within.
+  final List<List<LatLng>> outside;
+
+  /// Which of the paddocks it must take in are partly outside it, and those
+  /// parts.
+  final List<int> held;
+  final List<List<LatLng>> heldOut;
+
+  /// Which of its neighbours it overlaps, and where.
+  final List<int> overlapped;
+  final List<List<LatLng>> overlaps;
+
+  List<List<LatLng>> get parts => [...outside, ...heldOut, ...overlaps];
+
+  bool get isEmpty => parts.isEmpty;
+}
+
 /// A boundary being drawn: its corners in order, the one chosen, and every
 /// earlier state to undo back to.
 class BoundaryDraft extends ChangeNotifier {
-  BoundaryDraft(Iterable<LatLng> corners, {this.within, this.holds = const []})
-    : _initial = List.unmodifiable(corners),
-      _corners = [...corners];
+  BoundaryDraft(
+    Iterable<LatLng> corners, {
+    this.within,
+    this.holds = const [],
+    this.neighbours = const [],
+    this.nearby = const [],
+  }) : _initial = List.unmodifiable(corners),
+       _corners = [...corners];
 
   /// The property's boundary, which a paddock being drawn must lie within.
   final Boundary? within;
@@ -17,10 +49,19 @@ class BoundaryDraft extends ChangeNotifier {
   /// Its paddocks' boundaries, which a property being drawn must take in.
   final List<Boundary> holds;
 
-  /// What corners snap to.
+  /// The other paddocks of a paddock's property, which it shares fences
+  /// with and must not overlap.
+  final List<Boundary> neighbours;
+
+  /// Anything else drawn, which it only snaps to.
+  final List<Boundary> nearby;
+
+  /// What corners snap to, in the order they are tried.
   List<List<LatLng>> get guides => [
     ?within?.corners,
     for (final h in holds) h.corners,
+    for (final n in neighbours) n.corners,
+    for (final n in nearby) n.corners,
   ];
 
   final List<LatLng> _initial;
@@ -49,27 +90,38 @@ class BoundaryDraft extends ChangeNotifier {
   /// What saving would store, or null while [fault] stops it.
   Boundary? get boundary => fault == null ? Boundary(_corners) : null;
 
-  /// What lies where it shouldn't: the parts of it outside [within], or of
-  /// [holds] outside it, and which of [holds] those are. Nothing while it
+  /// What lies where it shouldn't: the parts of it outside [within], of
+  /// [holds] outside it, and of it over [neighbours]. Nothing while it
   /// can't be a boundary yet.
-  ({List<List<LatLng>> parts, List<int> held}) get strays =>
-      _strays ??= _findStrays();
-  ({List<List<LatLng>> parts, List<int> held})? _strays;
+  Strays get strays => _strays ??= _findStrays();
+  Strays? _strays;
 
-  ({List<List<LatLng>> parts, List<int> held}) _findStrays() {
+  Strays _findStrays() {
     final drawn = boundary;
-    if (drawn == null) return (parts: const [], held: const []);
-    final parts = [
-      if (within case final property?) ...drawn.partsOutside(property),
-    ];
-    final held = <int>[];
+    if (drawn == null) return const Strays();
+    final held = <int>[], heldOut = <List<LatLng>>[];
     for (final (i, paddock) in holds.indexed) {
       final out = paddock.partsOutside(drawn);
       if (out.isEmpty) continue;
-      parts.addAll(out);
+      heldOut.addAll(out);
       held.add(i);
     }
-    return (parts: parts, held: held);
+    final overlapped = <int>[], overlaps = <List<LatLng>>[];
+    for (final (i, neighbour) in neighbours.indexed) {
+      final over = drawn.partsInside(neighbour);
+      if (over.isEmpty) continue;
+      overlaps.addAll(over);
+      overlapped.add(i);
+    }
+    return Strays(
+      outside: [
+        if (within case final property?) ...drawn.partsOutside(property),
+      ],
+      held: held,
+      heldOut: heldOut,
+      overlapped: overlapped,
+      overlaps: overlaps,
+    );
   }
 
   @override

@@ -7,6 +7,84 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-13 — Drawing as farms are fenced: neighbours, new paddocks, measure
+
+### What prompted it
+
+The next step on the map: drawing the way farms are actually fenced.
+Paddocks sit side by side and share fences, so a fence drawn twice should
+land in the same place, and two paddocks shouldn't claim the same ground. A
+paddock should be creatable on the map, not only drawn for once it exists,
+and distances and areas should be measurable without saving anything.
+
+### Done
+
+- **Corners snap to neighbouring paddocks.** A paddock's draft takes the
+  property's other drawn paddocks as guides, after the property's own
+  boundary. A property's draft snaps to neighbouring properties.
+- **Overlap is shown and trimmed.** Any part of a paddock over a neighbour
+  shows in red with the panel naming it, and Save offers *Trim to fit*,
+  which cuts it back to the neighbour's edge. `partsInside` and `trimmedBy`
+  join `boundary_fit.dart`, on the same 5 cm plane as the rest, so a fence
+  snapped to a neighbour's edge isn't counted as overlap.
+- **New paddock** in the map's bar replaces *Draw*, which asked which
+  property or paddock to draw from a list of everything. Existing ones are
+  still redrawn from their details or their pages.
+- **Measure**, a map control: a distance along the points tapped, or the
+  area and perimeter they enclose.
+
+### Decided
+
+- **Overlap blocks saving, with the trim offered**, the same as the rule
+  that a paddock lies within its property. The open question was whether
+  to only warn. Fences don't cross, and an overlap double-counts ground. A
+  *Save anyway* in the same dialog would turn it into a warning if that is
+  ever wanted.
+- **Trim, then widen.** A paddock over both a neighbour and its property's
+  edge is trimmed first, and the trimmed shape is then checked against the
+  property.
+- **A trim that leaves pieces or a hole is refused**, as a widening that
+  leaves the property in two is. One paddock wholly inside another is a
+  mistake to redraw, not something to cut around.
+- **The property comes first for a new paddock**, so the URL can say where
+  it is drawn (`&draw=new` on a chosen property). That way overlap and the
+  property's edge show live, as they do when redrawing, rather than only
+  on Save. The name is asked last, so a shape given up on leaves nothing
+  behind.
+- **`setBoundaries` returns the new paddocks' ids**, so the map can choose
+  the paddock it has just created.
+- **Measure has Distance and Area modes** rather than closing on a tap of
+  the first point, which the tap that selects a corner would also do. It is
+  a `BoundaryDraft` that is never saved, which reuses the handles, the
+  snapping, undo and the edge lengths. It isn't in the URL: nothing is
+  kept, and nothing is lost by leaving.
+- **A tap on a shape while measuring is a point**, not a choice, so the
+  shapes stop taking taps then, as they do while drawing.
+- **Snapping to title boundaries, roads and rivers waits** on where those
+  lines come from: state cadastre, OpenStreetMap, or both.
+
+### Found
+
+- The measure card's first layout put Distance, Area and Done in one row,
+  which overflowed in the tests' wide font and would have overflowed on a
+  phone. Done moved down beside Undo and Clear.
+- Markers sit on whole pixels, so a snapped corner is up to half a pixel
+  from where the map projects it. The snapping test now allows 0.1 px. The
+  tap it checks was 9 px off.
+- Four drawing tests had drawn House Yards across the middle of the
+  property, over North Flat and Creek. The overlap rule caught them, as it
+  should, and they now draw in its empty quarter.
+
+### Open
+
+- Importing doesn't check overlap between paddocks. It would need a choice
+  for each overlapping shape, as the widening already asks.
+- Nothing checks properties for overlapping each other.
+- Not yet tried by hand: trimming a real paddock, New paddock on a phone,
+  and measuring along a fence.
+
+---
+
 ## 2026-12-13 — Imagery already seen, offline
 
 ### What prompted it

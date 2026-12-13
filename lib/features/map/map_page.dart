@@ -7,6 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../data/boundary.dart';
 import '../../data/boundary_fit.dart';
 import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
@@ -14,6 +15,7 @@ import '../../shell/breakpoints.dart';
 import '../../shell/form_dialog.dart';
 import '../../shell/search_picker.dart';
 import '../../shell/trail_bar.dart';
+import '../properties/name_dialog.dart';
 import 'boundary_draft.dart';
 import 'boundary_editor.dart';
 import 'camera_glide.dart';
@@ -28,14 +30,15 @@ import 'place_finder.dart';
 
 /// Every property and paddock drawn on the ground, each showing its head
 /// counts on hover and its details once chosen. What is chosen is in the URL,
-/// as `?property=` or `?paddock=`, and `&draw=1` while its boundary is drawn.
+/// as `?property=` or `?paddock=`, and `&draw=1` while its boundary is drawn
+/// or `&draw=new` while a new paddock is drawn in the chosen property.
 class MapPage extends StatefulWidget {
   const MapPage({
     super.key,
     required this.trail,
     this.propertyId,
     this.paddockId,
-    this.draw = false,
+    this.draw,
     required this.services,
   });
 
@@ -44,7 +47,7 @@ class MapPage extends StatefulWidget {
 
   final String? propertyId;
   final String? paddockId;
-  final bool draw;
+  final MapDraw? draw;
   final MapServices services;
 
   @override
@@ -83,6 +86,15 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   BoundaryDraft? _draft;
   bool _saving = false;
 
+  /// What is measured, while the Measure control is on, and whether as an
+  /// area rather than a distance.
+  BoundaryDraft? _measure;
+  bool _measureArea = false;
+
+  /// The boundary drawn, or else what is measured: whichever a tap on the
+  /// map adds a corner to.
+  BoundaryDraft? get _editing => _drawing ? _draft : _measure;
+
   /// Following the device, from the first press of My location, and where
   /// it is once known.
   StreamSubscription<Fix>? _following;
@@ -101,7 +113,15 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     _ => null,
   };
 
-  bool get _drawing => widget.draw && _chosen != null;
+  /// What is drawn: the chosen one's boundary, or a new paddock in the
+  /// chosen property.
+  MapDraw? get _drawn => switch (widget.draw) {
+    MapDraw.boundary when _chosen != null => MapDraw.boundary,
+    MapDraw.newPaddock when _chosen is PropertyItem => MapDraw.newPaddock,
+    _ => null,
+  };
+
+  bool get _drawing => _drawn != null;
 
   @override
   void didChangeDependencies() {
@@ -126,13 +146,17 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       WidgetsBinding.instance.addPostFrameCallback((_) => _fitChosen());
     }
     _tapping = false;
-    if (chosen != before || !_drawing) _dropDraft();
+    if (chosen != before || widget.draw != old.draw || !_drawing) {
+      _dropDraft();
+    }
+    if (_drawing) _endMeasure();
   }
 
   @override
   void dispose() {
     _following?.cancel();
     _draft?.dispose();
+    _measure?.dispose();
     _drawKeys.dispose();
     _glide.dispose();
     _camera.dispose();
@@ -205,28 +229,51 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       if (paddock.shape != null) paddock,
   ];
 
-  /// Starts drawing what is chosen from its boundary as it stands, once the
-  /// map has loaded. A paddock is drawn within its property, and a property
-  /// around its paddocks.
+  /// The drawn paddocks beside [paddock] in its property, which it must
+  /// not overlap, in the order its draft keeps them.
+  static List<MappedPaddock> _besides(MappedPaddock paddock) => [
+    for (final other in _held(paddock.property))
+      if (other.id != paddock.id) other,
+  ];
+
+  /// Starts drawing what is chosen from its boundary as it stands, or a new
+  /// paddock from nothing, once the map has loaded. A paddock is drawn
+  /// within its property and clear of its neighbours, and a property around
+  /// its paddocks and up to its neighbours.
   void _startDraft(FarmMap map) {
     if (!_drawing || _draft != null) return;
     // A link to something since removed shows it gone, not an empty drawing.
-    _draft = switch (_chosen) {
-      PaddockItem(:final id) => switch (map.paddock(id)) {
+    _draft = switch ((_drawn, _chosen)) {
+      (MapDraw.newPaddock, PropertyItem(:final id)) => switch (map.property(
+        id,
+      )) {
+        final property? => BoundaryDraft(
+          const [],
+          within: property.shape,
+          neighbours: [for (final k in _held(property)) k.shape!],
+        ),
+        null => null,
+      },
+      (_, PaddockItem(:final id)) => switch (map.paddock(id)) {
         final paddock? => BoundaryDraft(
           paddock.shape?.corners ?? const [],
           within: paddock.property.shape,
+          neighbours: [for (final k in _besides(paddock)) k.shape!],
         ),
         null => null,
       },
-      PropertyItem(:final id) => switch (map.property(id)) {
+      (_, PropertyItem(:final id)) => switch (map.property(id)) {
         final property? => BoundaryDraft(
           property.shape?.corners ?? const [],
           holds: [for (final paddock in _held(property)) paddock.shape!],
+          nearby: [
+            for (final other in map.properties)
+              if (other.id != id) ?other.shape,
+          ],
         ),
         null => null,
       },
-      null => null,
+      _ => null,
     };
     if (_draft != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -262,58 +309,71 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     if (await _mayStopDrawing() && mounted) _choose(_chosen);
   }
 
-  /// Saves what is drawn, but a paddock only within its property and a
-  /// property only around its paddocks, or else with the property widened
-  /// to take them in.
+  /// Saves what is drawn, but a paddock only within its property and clear
+  /// of its neighbours, and a property only around its paddocks, or else
+  /// fitted to them when asked. A new paddock is named last.
   Future<void> _save() async {
     final draft = _draft;
-    final boundary = draft?.boundary;
+    final drawn = draft?.boundary;
     final map = _latest;
-    if (draft == null || boundary == null || map == null) return;
+    if (draft == null || drawn == null || map == null) return;
     final repository = _repository!;
-    final strays = draft.strays;
 
     final Future<void> Function() write;
-    switch (_chosen) {
-      case PaddockItem(:final id):
-        final paddock = map.paddock(id);
-        final property = paddock?.property;
-        final shape = property?.shape;
-        if (property == null || shape == null || strays.parts.isEmpty) {
-          write = () => repository.setPaddockBoundary(id, boundary);
-          break;
-        }
-        final widened = shape.takingIn([boundary]);
-        final widen = await showFormDialog<bool>(
+    switch ((_drawn, _chosen)) {
+      case (MapDraw.newPaddock, PropertyItem(:final id)):
+        final property = map.property(id);
+        if (property == null) return;
+        final fitted = await _fitPaddock(
+          drawn,
+          property,
+          name: 'the new paddock',
+          neighbours: _held(property),
+        );
+        if (fitted == null || !mounted) return;
+        final name = await promptForName(
           context,
-          builder: (_) => WidenDialog(
-            title: 'Part of ${paddock!.name} is outside ${property.name}',
-            message:
-                'A paddock lies within its property. Widen the property’s '
-                'boundary to take it in, or keep drawing to bring the '
-                'paddock inside.',
-            widenLabel: 'Widen property',
-            cannot: widened == null
-                ? 'It doesn’t meet ${property.name}’s boundary'
-                : null,
-          ),
+          title: 'Name the new paddock',
+          hint: 'North Ridge',
         );
-        if (widen != true || widened == null) return;
+        if (name == null || !mounted) return;
+        setState(() => _saving = true);
+        final [created] = await repository.setBoundaries(
+          id,
+          property: fitted.widened,
+          newPaddocks: [(name.value, fitted.boundary)],
+        );
+        if (!mounted) return;
+        // It is already in view, where it was drawn.
+        _tapping = true;
+        context.go(mapLocation(paddockId: created));
+        return;
+      case (_, PaddockItem(:final id)):
+        final paddock = map.paddock(id);
+        if (paddock == null) return;
+        final fitted = await _fitPaddock(
+          drawn,
+          paddock.property,
+          name: paddock.name,
+          neighbours: _besides(paddock),
+        );
+        if (fitted == null) return;
         write = () => repository.setBoundaries(
-          property.id,
-          property: widened,
-          paddocks: {id: boundary},
+          paddock.property.id,
+          property: fitted.widened,
+          paddocks: {id: fitted.boundary},
         );
-      case PropertyItem(:final id):
+      case (_, PropertyItem(:final id)):
+        final strays = draft.strays;
         if (strays.held.isEmpty) {
-          write = () => repository.setPropertyBoundary(id, boundary);
+          write = () => repository.setPropertyBoundary(id, drawn);
           break;
         }
         final held = _held(map.property(id));
         final out = [for (final i in strays.held) held[i]];
         final names = listed([for (final paddock in out) paddock.name]);
         final one = out.length == 1;
-        final widened = boundary.takingIn([
+        final widened = drawn.takingIn([
           for (final paddock in out) paddock.shape!,
         ]);
         final widen = await showFormDialog<bool>(
@@ -333,7 +393,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         );
         if (widen != true || widened == null) return;
         write = () => repository.setPropertyBoundary(id, widened);
-      case null:
+      case _:
         return;
     }
 
@@ -341,6 +401,79 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     setState(() => _saving = true);
     await write();
     if (mounted) _choose(_chosen);
+  }
+
+  /// [drawn] as a paddock of [property] may be, asking first: trimmed off
+  /// the [neighbours] it overlaps, and with the property widened to take
+  /// in what lies outside it. Null to keep drawing.
+  Future<({Boundary boundary, Boundary? widened})?> _fitPaddock(
+    Boundary drawn,
+    MappedProperty property, {
+    required String name,
+    required List<MappedPaddock> neighbours,
+  }) async {
+    var boundary = drawn;
+    final over = [
+      for (final neighbour in neighbours)
+        if (boundary.partsInside(neighbour.shape!).isNotEmpty) neighbour,
+    ];
+    if (over.isNotEmpty) {
+      final names = listed([for (final n in over) n.name]);
+      final trimmed = boundary.trimmedBy([for (final n in over) n.shape!]);
+      final trim = await showFormDialog<bool>(
+        context,
+        builder: (_) => WidenDialog(
+          title: 'Part of $name overlaps $names',
+          message:
+              'Paddocks don’t overlap. Trim it back to the edge of $names, '
+              'or keep drawing.',
+          widenLabel: 'Trim to fit',
+          cannot: trimmed == null ? 'Trimming would leave it in pieces' : null,
+        ),
+      );
+      if (trim != true || trimmed == null || !mounted) return null;
+      boundary = trimmed;
+    }
+
+    final shape = property.shape;
+    if (shape == null || boundary.liesWithin(shape)) {
+      return (boundary: boundary, widened: null);
+    }
+    final widened = shape.takingIn([boundary]);
+    final widen = await showFormDialog<bool>(
+      context,
+      builder: (_) => WidenDialog(
+        title: 'Part of $name is outside ${property.name}',
+        message:
+            'A paddock lies within its property. Widen the property’s '
+            'boundary to take it in, or keep drawing to bring the '
+            'paddock inside.',
+        widenLabel: 'Widen property',
+        cannot: widened == null
+            ? 'It doesn’t meet ${property.name}’s boundary'
+            : null,
+      ),
+    );
+    if (widen != true || widened == null) return null;
+    return (boundary: boundary, widened: widened);
+  }
+
+  /// Measures from nothing, snapping to everything drawn.
+  void _startMeasure(FarmMap map) {
+    _measure = BoundaryDraft(
+      const [],
+      nearby: [
+        for (final property in map.properties) ?property.shape,
+        for (final paddock in map.paddocks) ?paddock.shape,
+      ],
+    );
+    _drawKeys.requestFocus();
+  }
+
+  void _endMeasure() {
+    _measure?.dispose();
+    _measure = null;
+    _measureArea = false;
   }
 
   /// Goes to where the device is, following it from the first press on.
@@ -421,34 +554,41 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     );
   }
 
-  /// Esc, Enter, Delete and undo while drawing.
+  /// Esc, Enter, Delete and undo while drawing, and all but Enter while
+  /// measuring.
   KeyEventResult _drawKey(FocusNode node, KeyEvent event) {
     final draft = _drawing ? _draft : null;
-    if (draft == null || event is KeyUpEvent) return KeyEventResult.ignored;
+    final editing = draft ?? _measure;
+    if (editing == null || event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final keys = HardwareKeyboard.instance;
 
     if (key == LogicalKeyboardKey.keyZ &&
         (keys.isControlPressed || keys.isMetaPressed) &&
         !keys.isShiftPressed) {
-      draft.undo();
+      editing.undo();
       return KeyEventResult.handled;
     }
     if (event is KeyRepeatEvent) return KeyEventResult.ignored;
     if (key == LogicalKeyboardKey.escape) {
-      _cancelDrawing();
+      if (draft != null) {
+        _cancelDrawing();
+      } else {
+        setState(_endMeasure);
+      }
       return KeyEventResult.handled;
     }
     // Enter and Delete belong to a button that has the focus.
     if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
-    if (key == LogicalKeyboardKey.enter ||
-        key == LogicalKeyboardKey.numpadEnter) {
+    if (draft != null &&
+        (key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter)) {
       if (draftBlocker(draft) == null && !_saving) _save();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.delete ||
         key == LogicalKeyboardKey.backspace) {
-      draft.removeSelected();
+      editing.removeSelected();
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -475,9 +615,9 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
             actions: [
               if (!_drawing && map != null && map.properties.isNotEmpty)
                 BarAction(
-                  icon: Icons.draw_outlined,
-                  label: 'Draw',
-                  onPressed: (context) => _chooseToDraw(context, map),
+                  icon: Icons.add,
+                  label: 'New paddock',
+                  onPressed: (context) => _newPaddock(context, map),
                 ),
               if (widget.services.chooseFile case final chooseFile?
                   when !_drawing && map != null && map.properties.isNotEmpty)
@@ -534,16 +674,22 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     );
   }
 
-  Future<void> _chooseToDraw(BuildContext context, FarmMap map) async {
-    final item = await showFormDialog<MapItem>(
-      context,
-      builder: (_) => _DrawWhichDialog(map: map),
-    );
-    if (item == null || !context.mounted) return;
-    context.go(switch (item) {
-      PropertyItem(:final id) => mapLocation(propertyId: id, draw: true),
-      PaddockItem(:final id) => mapLocation(paddockId: id, draw: true),
-    });
+  /// Draws a new paddock in the property of what is chosen, or the only
+  /// one, or else the one asked for.
+  Future<void> _newPaddock(BuildContext context, FarmMap map) async {
+    final known =
+        map.paddock(widget.paddockId)?.property ??
+        map.property(widget.propertyId) ??
+        (map.properties.length == 1 ? map.properties.single : null);
+    final propertyId =
+        known?.id ??
+        await showFormDialog<String>(
+          context,
+          builder: (_) => _WhichPropertyDialog(map: map),
+        );
+    if (propertyId == null || !context.mounted) return;
+    setState(_endMeasure);
+    context.go(mapLocation(propertyId: propertyId, newPaddock: true));
   }
 
   Future<void> _import(
@@ -599,7 +745,13 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           ),
           path: mapLocation(paddockId: id),
         ),
-      if (_drawing)
+      if (_drawn == MapDraw.newPaddock)
+        Crumb(
+          icon: Icons.add,
+          label: const Text('New paddock'),
+          path: mapLocation(propertyId: propertyId, newPaddock: true),
+        )
+      else if (_drawing)
         Crumb(
           icon: Icons.draw_outlined,
           label: const Text('Boundary'),
@@ -619,6 +771,8 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     final paddock = map.paddock(widget.paddockId);
     final property = map.property(widget.propertyId);
     final name = paddock?.name ?? property?.name ?? '';
+    final fresh = _drawn == MapDraw.newPaddock;
+    final measure = _drawing ? null : _measure;
 
     final view = Stack(
       children: [
@@ -636,7 +790,18 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (widget.services.places case final places?
+                  if (measure != null)
+                    ListenableBuilder(
+                      listenable: measure,
+                      builder: (context, _) => MeasurePanel(
+                        draft: measure,
+                        area: _measureArea,
+                        unit: _repository!.settings.areaUnit,
+                        onArea: (area) => setState(() => _measureArea = area),
+                        onDone: () => setState(_endMeasure),
+                      ),
+                    )
+                  else if (widget.services.places case final places?
                       when draft == null)
                     PlaceFinder(
                       search: places,
@@ -681,6 +846,12 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
               null => null,
             },
             located: _fix != null,
+            onMeasure: _drawing
+                ? null
+                : () => setState(
+                    () => _measure == null ? _startMeasure(map) : _endMeasure(),
+                  ),
+            measuring: _measure != null,
           ),
         ),
         ValueListenableBuilder(
@@ -713,7 +884,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         if (draft != null)
           DrawBanner(
             draft: draft,
-            name: name,
+            title: fresh ? 'Drawing a new paddock' : 'Drawing $name',
             onCancel: _cancelDrawing,
             onSave: _saving ? null : _save,
           ),
@@ -725,11 +896,19 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     if (draft != null) {
       details = DrawPanel(
         draft: draft,
-        name: name,
+        title: fresh ? 'New paddock in $name' : 'Boundary of $name',
         unit: _repository!.settings.areaUnit,
         hectaresNow: paddock?.row.hectares,
-        within: paddock?.property.name,
-        held: [for (final k in _held(property)) k.name],
+        within: fresh ? property?.name : paddock?.property.name,
+        held: fresh ? const [] : [for (final k in _held(property)) k.name],
+        neighbours: [
+          for (final k in switch (paddock) {
+            final paddock? => _besides(paddock),
+            null when fresh => _held(property),
+            null => const <MappedPaddock>[],
+          })
+            k.name,
+        ],
       );
     } else {
       details = MapDetails(
@@ -781,6 +960,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     final palette = _Palette(theme, base);
     final chosen = _chosen;
     final draft = _drawing ? _draft : null;
+    final editing = _editing;
 
     // Rebuilt as the camera moves, for the labels that fit at its zoom.
     List<Polygon<MapItem>> shapes(MapCamera camera) => [
@@ -814,9 +994,9 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         maxZoom: _deepest,
         backgroundColor: palette.background,
         interactionOptions: InteractionOptions(
-          // North stays up, as a farm map is read. While drawing, a second
-          // tap is another corner rather than a zoom.
-          flags: draft == null
+          // North stays up, as a farm map is read. While drawing or
+          // measuring, a second tap is another corner rather than a zoom.
+          flags: editing == null
               ? InteractiveFlag.all & ~InteractiveFlag.rotate
               : InteractiveFlag.all &
                     ~InteractiveFlag.rotate &
@@ -824,9 +1004,9 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                     ~InteractiveFlag.doubleTapDragZoom,
         ),
         onTap: (_, at) {
-          if (!_drawing) return _tap(null);
-          final draft = _draft;
-          draft?.add(snapToGuides(draft.guides, at, _camera.camera));
+          final editing = _editing;
+          if (editing == null) return _tap(null);
+          editing.add(snapToGuides(editing.guides, at, _camera.camera));
         },
         onMapReady: () => _ready = true,
         // A hand on the map takes over from a glide.
@@ -841,7 +1021,8 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
             reset: widget.services.tileClient?.reconnected,
           ),
         Builder(
-          builder: (context) => draft != null
+          // A tap on a shape while drawing or measuring is a corner on it.
+          builder: (context) => editing != null
               ? PolygonLayer<MapItem>(polygons: shapes(MapCamera.of(context)))
               : MouseRegion(
                   hitTestBehavior: HitTestBehavior.deferToChild,
@@ -884,12 +1065,18 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                 ),
               ],
             ),
-        if (draft != null)
+        if (editing != null)
           Positioned.fill(
             child: ListenableBuilder(
-              listenable: draft,
-              builder: (context, _) =>
-                  Stack(children: draftLayers(draft, theme.colorScheme, base)),
+              listenable: editing,
+              builder: (context, _) => Stack(
+                children: draftLayers(
+                  editing,
+                  theme.colorScheme,
+                  base,
+                  closed: draft != null || _measureArea,
+                ),
+              ),
             ),
           )
         else
@@ -908,7 +1095,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                       child: _PropertyLabel(
                         property: property,
                         chosen: property.item == chosen,
-                        measure: _measure,
+                        measure: _textSize,
                         onTap: () => _tap(property.item),
                         onHover: (at) => _hovered.value = at == null
                             ? null
@@ -934,7 +1121,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       ],
     );
 
-    if (draft == null) return flutterMap;
+    if (editing == null) return flutterMap;
     return Listener(
       // Back to the map's keys from a button that took them.
       onPointerDown: (_) => _drawKeys.requestFocus(),
@@ -943,7 +1130,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   }
 
   /// [text]'s size as [style] lays it out, kept for the next frame.
-  Size _measure(String text, TextStyle style) {
+  Size _textSize(String text, TextStyle style) {
     if (_measured.length > 500) _measured.clear();
     return _measured.putIfAbsent((text, style), () {
       final painter = TextPainter(
@@ -965,9 +1152,9 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     final room =
         camera.projectAtZoom(extent.southEast) -
         camera.projectAtZoom(extent.northWest);
-    final name = _measure(paddock.name, palette.labelStyle);
+    final name = _textSize(paddock.name, palette.labelStyle);
     final headLine = '${paddock.head} head';
-    final head = _measure(headLine, palette.labelStyle);
+    final head = _textSize(headLine, palette.labelStyle);
 
     bool fits(double width, double height) =>
         room.dx >= width + 16 && room.dy >= height + 8;
@@ -1254,6 +1441,8 @@ class _MapControls extends StatelessWidget {
     required this.onBase,
     required this.onLocate,
     required this.located,
+    required this.onMeasure,
+    required this.measuring,
   });
 
   final MapBase base;
@@ -1265,6 +1454,10 @@ class _MapControls extends StatelessWidget {
   /// Null where the device can't be located.
   final VoidCallback? onLocate;
   final bool located;
+
+  /// Null while drawing, which measures as it goes.
+  final VoidCallback? onMeasure;
+  final bool measuring;
 
   @override
   Widget build(BuildContext context) {
@@ -1308,54 +1501,52 @@ class _MapControls extends StatelessWidget {
             icon: Icon(next.icon),
             onPressed: () => onBase(next),
           ),
+          IconButton(
+            tooltip: measuring ? 'Stop measuring' : 'Measure',
+            isSelected: measuring,
+            icon: const Icon(Icons.straighten),
+            onPressed: onMeasure,
+          ),
         ],
       ),
     );
   }
 }
 
-/// Which property or paddock to draw, from all of them.
-class _DrawWhichDialog extends StatefulWidget {
-  const _DrawWhichDialog({required this.map});
+/// Which property a new paddock is drawn in, from all of them.
+class _WhichPropertyDialog extends StatefulWidget {
+  const _WhichPropertyDialog({required this.map});
 
   final FarmMap map;
 
   @override
-  State<_DrawWhichDialog> createState() => _DrawWhichDialogState();
+  State<_WhichPropertyDialog> createState() => _WhichPropertyDialogState();
 }
 
-class _DrawWhichDialogState extends State<_DrawWhichDialog> {
-  MapItem? _item;
+class _WhichPropertyDialogState extends State<_WhichPropertyDialog> {
+  String? _propertyId;
 
   @override
   Widget build(BuildContext context) {
-    final map = widget.map;
     return FormDialog(
-      title: 'Draw a boundary',
+      title: 'New paddock',
       actionLabel: 'Draw',
-      onAction: () => Navigator.of(context).pop(_item),
-      blocker: _item == null ? 'Choose a property or paddock' : null,
+      onAction: () => Navigator.of(context).pop(_propertyId),
+      blocker: _propertyId == null ? 'Choose its property' : null,
       children: [
-        SearchPicker<MapItem>(
-          label: 'Property or paddock',
+        SearchPicker<String>(
+          label: 'Property',
           emptyHint: 'No properties yet',
-          value: _item,
-          onChanged: (item) => setState(() => _item = item),
+          value: _propertyId,
+          onChanged: (id) => setState(() => _propertyId = id),
           entries: [
-            for (final property in map.properties) ...[
+            for (final property in widget.map.properties)
               SearchEntry(
-                property.item,
+                property.id,
                 property.name,
                 icon: const Icon(Icons.home_work_outlined),
                 alsoFoundBy: property.row.pic,
               ),
-              for (final paddock in property.paddocks)
-                SearchEntry(
-                  paddock.item,
-                  '${paddock.name} (${property.name})',
-                  icon: const Icon(Icons.grass),
-                ),
-            ],
           ],
         ),
       ],

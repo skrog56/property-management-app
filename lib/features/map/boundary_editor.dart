@@ -13,21 +13,30 @@ import 'map_tiles.dart';
 /// The layers that show [draft] on the map and move its corners: its shape,
 /// a handle on each corner, and between each two a smaller one that drags a
 /// new corner out of the edge, light over imagery and dark over streets.
+/// Not [closed], it is a line from the first corner to the last, as a
+/// distance is measured.
 List<Widget> draftLayers(
   BoundaryDraft draft,
   ColorScheme colors,
-  MapBase base,
-) {
+  MapBase base, {
+  bool closed = true,
+}) {
   final corners = draft.corners;
-  final line = draft.fault == RingFault.edgesCross
+  final line = closed && draft.fault == RingFault.edgesCross
       ? colors.error
       : base.isDark
       ? colors.tertiaryFixed
       : colors.onTertiaryFixedVariant;
-  final edges = corners.length < 3 ? corners.length - 1 : corners.length;
+  final edges = !closed || corners.length < 3
+      ? corners.length - 1
+      : corners.length;
 
   return [
-    if (corners.length >= 3)
+    if (!closed && corners.length >= 2)
+      PolylineLayer(
+        polylines: [Polyline(points: corners, color: line, strokeWidth: 3)],
+      )
+    else if (corners.length >= 3)
       PolygonLayer(
         polygons: [
           Polygon(
@@ -357,24 +366,32 @@ String listed(List<String> names) => switch (names) {
   [...final rest, final last] => '${rest.join(', ')} and $last',
 };
 
-/// What lies where it shouldn't as [draft] stands: a paddock outside
-/// [within], its property, or the paddocks of [held] outside a property.
+/// What lies where it shouldn't as [draft] stands, a line each: a paddock
+/// outside [within], its property, or over its [neighbours], or the
+/// paddocks of [held] outside a property. Names are in the order of the
+/// draft's own lists.
 String? strayNote(
   BoundaryDraft draft, {
   String? within,
   List<String> held = const [],
+  List<String> neighbours = const [],
 }) {
   final strays = draft.strays;
-  if (strays.parts.isEmpty) return null;
-  if (strays.held.isEmpty) {
-    return 'Part of it is outside ${within ?? 'its property'}';
-  }
-  final names = [for (final i in strays.held) held[i]];
-  return 'It leaves out part of ${listed(names)}';
+  if (strays.isEmpty) return null;
+  return [
+    if (strays.outside.isNotEmpty)
+      'Part of it is outside ${within ?? 'its property'}',
+    if (strays.held.isNotEmpty)
+      'It leaves out part of ${listed([for (final i in strays.held) held[i]])}',
+    if (strays.overlapped.isNotEmpty)
+      'It overlaps '
+          '${listed([for (final i in strays.overlapped) neighbours[i]])}',
+  ].join('\n');
 }
 
-/// Asks to widen a property's boundary to take in what lies outside it, or
-/// to go back and draw it again. Pops true to widen.
+/// Asks to fit what is drawn to the rules: widen a property to take in what
+/// lies outside it, or trim a paddock off its neighbours. Or to go back and
+/// draw it again. Pops true to fit.
 class WidenDialog extends StatelessWidget {
   const WidenDialog({
     super.key,
@@ -411,15 +428,15 @@ class DrawBanner extends StatelessWidget {
   const DrawBanner({
     super.key,
     required this.draft,
-    required this.name,
+    required this.title,
     required this.onCancel,
     required this.onSave,
   });
 
   final BoundaryDraft draft;
 
-  /// Whose boundary it is.
-  final String name;
+  /// What is drawn, as "Drawing North Flat".
+  final String title;
   final VoidCallback onCancel;
 
   /// Null while saving.
@@ -448,7 +465,7 @@ class DrawBanner extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Drawing $name',
+                        title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(
@@ -508,22 +525,25 @@ class DrawPanel extends StatelessWidget {
   const DrawPanel({
     super.key,
     required this.draft,
-    required this.name,
+    required this.title,
     required this.unit,
     this.hectaresNow,
     this.within,
     this.held = const [],
+    this.neighbours = const [],
   });
 
   final BoundaryDraft draft;
 
-  /// The property a paddock being drawn lies within, by name, or a
-  /// property's paddocks, in the order of [BoundaryDraft.holds].
+  /// The property a paddock being drawn lies within, by name, a property's
+  /// paddocks, in the order of [BoundaryDraft.holds], and a paddock's
+  /// neighbours, in the order of [BoundaryDraft.neighbours].
   final String? within;
   final List<String> held;
+  final List<String> neighbours;
 
-  /// Whose boundary it is.
-  final String name;
+  /// What is drawn, as "Boundary of North Flat".
+  final String title;
   final AreaUnit unit;
 
   /// A paddock's area as it stands, which saving replaces. A property has
@@ -541,13 +561,18 @@ class DrawPanel extends StatelessWidget {
       listenable: draft,
       builder: (context, _) {
         final area = unit.format(draft.hectares);
-        final stray = strayNote(draft, within: within, held: held);
+        final stray = strayNote(
+          draft,
+          within: within,
+          held: held,
+          neighbours: neighbours,
+        );
 
         return ListView(
           shrinkWrap: true,
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Boundary of $name', style: theme.textTheme.titleLarge),
+            Text(title, style: theme.textTheme.titleLarge),
             const SizedBox(height: 4),
             Text(
               'Tap the map to add a corner after the chosen one. Drag a '
@@ -606,6 +631,99 @@ class DrawPanel extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// What is measured, its distance or the area it closes, with the ways to
+/// change and end it. Over the map, where Find a place sits otherwise.
+class MeasurePanel extends StatelessWidget {
+  const MeasurePanel({
+    super.key,
+    required this.draft,
+    required this.area,
+    required this.unit,
+    required this.onArea,
+    required this.onDone,
+  });
+
+  final BoundaryDraft draft;
+
+  /// Closing the points into a shape, rather than a line through them.
+  final bool area;
+  final AreaUnit unit;
+  final ValueChanged<bool> onArea;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final corners = draft.corners;
+    final reading = switch ((area, corners.length)) {
+      (_, 0) => 'Tap the map to measure',
+      (false, 1) => 'Tap another point',
+      (false, _) => formatLength(Boundary.lengthOf(corners)),
+      (true, < 3) => 'Tap at least three points',
+      (true, _) when draft.fault == RingFault.edgesCross =>
+        'Two of its edges cross',
+      (true, _) =>
+        '${unit.format(draft.hectares)} · '
+            'perimeter ${formatLength(draft.perimeter)}',
+    };
+
+    return Material(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      color: theme.colorScheme.surfaceContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: false, label: Text('Distance')),
+                ButtonSegment(value: true, label: Text('Area')),
+              ],
+              selected: {area},
+              onSelectionChanged: (chosen) => onArea(chosen.single),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(reading, style: theme.textTheme.titleMedium),
+              ),
+            ),
+            Wrap(
+              children: [
+                Tooltip(
+                  message: shortcut('Z'),
+                  child: TextButton.icon(
+                    onPressed: draft.canUndo ? draft.undo : null,
+                    icon: const Icon(Icons.undo),
+                    label: const Text('Undo'),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: corners.isEmpty ? null : draft.clear,
+                  icon: const Icon(Icons.clear_all),
+                  label: const Text('Clear'),
+                ),
+                Tooltip(
+                  message: 'Esc',
+                  child: TextButton(
+                    onPressed: onDone,
+                    child: const Text('Done'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

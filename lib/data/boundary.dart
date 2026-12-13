@@ -106,17 +106,20 @@ class Boundary {
     return 2 * _radius * math.asin(math.min(1, math.sqrt(h)));
   }
 
-  /// Metres around [corners], back to the first, which may not yet be a
-  /// boundary.
-  static double perimeterOf(List<LatLng> corners) {
-    final n = corners.length;
-    if (n < 2) return 0;
+  /// Metres along [points], from the first to the last.
+  static double lengthOf(List<LatLng> points) {
     var total = 0.0;
-    for (var i = 0; i < n; i++) {
-      total += metresBetween(corners[i], corners[(i + 1) % n]);
+    for (var i = 1; i < points.length; i++) {
+      total += metresBetween(points[i - 1], points[i]);
     }
     return total;
   }
+
+  /// Metres around [corners], back to the first, which may not yet be a
+  /// boundary.
+  static double perimeterOf(List<LatLng> corners) => corners.length < 2
+      ? 0
+      : lengthOf(corners) + metresBetween(corners.last, corners.first);
 
   /// The authalic radius.
   static const _radius = 6371007.2;

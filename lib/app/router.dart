@@ -125,7 +125,7 @@ List<HomeDestination> homeDestinations({
           trail: mapTrail,
           propertyId: state.uri.queryParameters['property'],
           paddockId: state.uri.queryParameters['paddock'],
-          draw: state.uri.queryParameters['draw'] == '1',
+          draw: mapDrawOf(state.uri.queryParameters['draw']),
           services: mapServices ?? MapServices.offline,
         ),
       ),

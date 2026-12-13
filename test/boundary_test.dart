@@ -285,4 +285,39 @@ void main() {
       expect(property.takingIn([Boundary(square(-27, 150.02))]), isNull);
     });
   });
+
+  group('Paddocks beside each other', () {
+    final west = Boundary(square(-27, 150));
+
+    test('sharing a fence is no overlap', () {
+      expect(Boundary(square(-27, 150.01)).partsInside(west), isEmpty);
+      // Nor is a fence a few centimetres out, as rounding leaves it.
+      expect(Boundary(square(-27, 150.0099999)).partsInside(west), isEmpty);
+    });
+
+    test('crossing one is, and trimming cuts it back to the fence', () {
+      final over = Boundary(square(-27, 150.005));
+
+      expect(over.partsInside(west), hasLength(1));
+      final trimmed = over.trimmedBy([west])!;
+      expect(trimmed.partsInside(west), isEmpty);
+      expect(trimmed.hectares, closeTo(over.hectares / 2, 0.01));
+    });
+
+    test("can't be trimmed into pieces or around a hole", () {
+      // A strip across the middle cuts it in two.
+      final strip = Boundary([
+        const LatLng(-27.001, 150.004),
+        const LatLng(-27.001, 150.006),
+        const LatLng(-26.989, 150.006),
+        const LatLng(-26.989, 150.004),
+      ]);
+      expect(west.trimmedBy([strip]), isNull);
+      // One wholly inside would leave a hole.
+      expect(
+        west.trimmedBy([Boundary(square(-26.996, 150.004, side: 0.002))]),
+        isNull,
+      );
+    });
+  });
 }
