@@ -50,11 +50,16 @@ either way.
 - Rendered with real fonts: viewing and drawing on a wide window over
   satellite, and drawing on a phone over streets.
 
-### Open
-
-- The chosen shape when viewing is outlined in the tertiary colour, as the
-  draft and frame are. With the banner there they can't be confused, but
-  it's one colour doing two jobs.
+- **What is chosen became amber**, at the user's asking, since the tertiary
+  colour that outlined it now means drawing. Amber is the one colour nothing
+  else on the map uses: the draft and frame are tertiary, a fault is the
+  error colour and My location is blue. It is bright over imagery and a
+  deeper gold over streets, where pale amber is lost among the roads. The
+  chosen property's label turns amber too.
+- **The chosen outline is drawn twice.** A property's paddocks are drawn
+  above it, sharing its edges, so its amber dashes were mostly hidden. A
+  second outline over everything takes no taps, so a tap inside still
+  chooses the paddock beneath, and a test checks that.
 
 ---
 

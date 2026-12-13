@@ -762,6 +762,28 @@ class _MapPageState extends State<MapPage> {
               ),
             ),
           ),
+        // The chosen outline again, over the shapes that share its edges: a
+        // property's paddocks are drawn above it. It takes no taps, so a tap
+        // still finds the shape beneath.
+        if (draft == null)
+          if (switch (chosen) {
+                PropertyItem(:final id) => map.property(id)?.shape,
+                PaddockItem(:final id) => map.paddock(id)?.shape,
+                null => null,
+              }
+              case final shape?)
+            PolylineLayer(
+              polylines: [
+                Polyline(
+                  points: [...shape.corners, shape.corners.first],
+                  color: palette.chosenLine,
+                  strokeWidth: 4,
+                  pattern: chosen is PropertyItem
+                      ? StrokePattern.dashed(segments: const [12, 8])
+                      : const StrokePattern.solid(),
+                ),
+              ],
+            ),
         if (draft != null)
           Positioned.fill(
             child: ListenableBuilder(
@@ -806,6 +828,13 @@ class _MapPageState extends State<MapPage> {
   }
 }
 
+/// What is chosen is amber, which nothing else on the map is: the shape being
+/// drawn and its frame are the tertiary colour, a fault the error colour and
+/// the device's place blue. Deeper over streets, where a pale one is lost
+/// among the roads.
+const _chosenOverImagery = Color(0xFFFFC107);
+const _chosenOverStreets = Color(0xFFB07800);
+
 /// The shapes' colours, light over imagery and dark over streets, from the
 /// scheme's fixed colours, which stay the same in a dark theme as the
 /// background does.
@@ -819,9 +848,7 @@ class _Palette {
       line = base.isDark
           ? theme.colorScheme.primaryFixed
           : theme.colorScheme.onPrimaryFixedVariant,
-      chosenLine = base.isDark
-          ? theme.colorScheme.tertiaryFixed
-          : theme.colorScheme.onTertiaryFixedVariant,
+      chosenLine = base.isDark ? _chosenOverImagery : _chosenOverStreets,
       guideLine = base.isDark
           ? Colors.white.withValues(alpha: 0.55)
           : Colors.black.withValues(alpha: 0.45),
@@ -857,7 +884,9 @@ class _Palette {
     points: corners,
     color: guide
         ? Colors.transparent
-        : fill.withValues(alpha: chosen ? 0.16 : 0.06),
+        : chosen
+        ? chosenLine.withValues(alpha: 0.12)
+        : fill.withValues(alpha: 0.06),
     borderColor: guide ? guideLine : (chosen ? chosenLine : line),
     borderStrokeWidth: guide ? 1.5 : (chosen ? 4 : 3),
     pattern: StrokePattern.dashed(segments: const [12, 8]),
@@ -875,7 +904,9 @@ class _Palette {
     points: corners,
     color: guide
         ? Colors.transparent
-        : fill.withValues(alpha: (empty ? 0.12 : 0.35) + (chosen ? 0.2 : 0)),
+        : chosen
+        ? chosenLine.withValues(alpha: 0.3)
+        : fill.withValues(alpha: empty ? 0.12 : 0.35),
     borderColor: guide ? guideLine : (chosen ? chosenLine : line),
     borderStrokeWidth: guide ? 1.5 : (chosen ? 4 : 2),
     label: guide ? null : label,
@@ -928,7 +959,7 @@ class _PropertyLabel extends StatelessWidget {
         child: Material(
           shape: const StadiumBorder(),
           elevation: 2,
-          color: chosen ? colors.tertiaryContainer : colors.surfaceContainer,
+          color: chosen ? _chosenOverImagery : colors.surfaceContainer,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Text(
@@ -936,7 +967,7 @@ class _PropertyLabel extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelLarge?.copyWith(
-                color: chosen ? colors.onTertiaryContainer : colors.onSurface,
+                color: chosen ? Colors.black : colors.onSurface,
               ),
             ),
           ),

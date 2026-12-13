@@ -182,6 +182,33 @@ void main() {
     expect(find.text('PIC QABC1234'), findsOneWidget);
   });
 
+  testPage('what is chosen is outlined in its own colour, over the rest', (
+    tester,
+  ) async {
+    final router = await pumpRouted(
+      tester,
+      repository: repo,
+      location: '/map?property=$property',
+      width: 1300,
+    );
+    final drawing = Theme.of(
+      tester.element(find.byType(FlutterMap)),
+    ).colorScheme.tertiary;
+    final outline = tester.widget<PolylineLayer>(find.byType(PolylineLayer));
+    expect(outline.polylines.single.color, isNot(drawing));
+    expect(outline.polylines.single.points, hasLength(5));
+
+    // The outline over its paddocks still lets a tap through to them.
+    await tester.tapAt(onScreen(tester, northFlatMiddle));
+    await settle(tester);
+    expect(location(router), '/map?paddock=$northFlat');
+    final chosen = tester
+        .widget<PolygonLayer<MapItem>>(find.byType(PolygonLayer<MapItem>))
+        .polygons
+        .singleWhere((p) => p.hitValue == PaddockItem(northFlat));
+    expect(chosen.borderColor, outline.polylines.single.color);
+  });
+
   testPage('a tap off every shape chooses nothing', (tester) async {
     final router = await pumpRouted(
       tester,

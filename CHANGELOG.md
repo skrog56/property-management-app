@@ -41,8 +41,9 @@ same commit — a deliberate act, never a side effect of another change.
     enough to fit them, and each property its name and head above its north
     edge.
   - With a mouse, pointing at a shape shows its head, mobs and area.
-  - A tap chooses a property or paddock and shows its details: beside the map
-    on a wide window, below it on a narrow one. They include a link to its
+  - A tap chooses a property or paddock, outlined in amber, a colour nothing
+    else on the map uses, and shows its details: beside the map on a wide
+    window, below it on a narrow one. They include a link to its
     page and *Remove boundary*. A tap off every shape clears the choice.
   - On a wide window, with nothing chosen, the panel lists every property and
     paddock and says which aren't drawn yet.
