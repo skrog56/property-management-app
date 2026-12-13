@@ -15,6 +15,7 @@ import 'package:property_management_app/data/livestock_repository.dart';
 import 'package:property_management_app/data/tables.dart';
 import 'package:property_management_app/features/map/boundary_draft.dart';
 import 'package:property_management_app/features/map/boundary_editor.dart';
+import 'package:property_management_app/features/map/colour_by.dart';
 import 'package:property_management_app/features/map/farm_map.dart';
 import 'package:property_management_app/features/map/map_panel.dart';
 import 'package:property_management_app/features/map/map_services.dart';
@@ -377,6 +378,68 @@ void main() {
     expect(MapBase.satellite.layers(placeNames: false), hasLength(1));
   });
 
+  group('Colour by', () {
+    Polygon<MapItem> shapeOf(WidgetTester tester, String paddock) => tester
+        .widget<PolygonLayer<MapItem>>(find.byType(PolygonLayer<MapItem>))
+        .polygons
+        .singleWhere((p) => p.hitValue == PaddockItem(paddock));
+
+    testPage('head, chosen under Layers, kept, with a legend', (tester) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+      expect(find.byType(MapLegend), findsNothing);
+      final before = shapeOf(tester, northFlat).color;
+
+      await tester.tap(find.byTooltip('Layers'));
+      await settle(tester);
+      await tester.tap(find.text('Head'));
+      await settle(tester);
+
+      expect(ColourBy.of(repo.settings), ColourBy.head);
+      expect(find.byType(MapLegend), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(MapLegend),
+          matching: find.text('31 to 40'),
+        ),
+        findsOneWidget,
+      );
+      expect(shapeOf(tester, northFlat).color, isNot(before));
+
+      // A tap folds it to its title.
+      await tester.tap(find.byType(MapLegend));
+      await settle(tester);
+      expect(find.text('31 to 40'), findsNothing);
+      expect(find.text('Head'), findsOneWidget);
+    });
+
+    testPage("animal names each paddock's head by it", (tester) async {
+      await ColourBy.animal.keep(repo.settings);
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+      await settle(tester);
+
+      expect(shapeOf(tester, northFlat).label, 'North Flat\n40 cattle');
+      expect(
+        find.descendant(
+          of: find.byType(MapLegend),
+          matching: find.text('Cattle'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testPage('the legend goes while a boundary is drawn', (tester) async {
+      await ColourBy.head.keep(repo.settings);
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat&draw=1',
+        width: 1300,
+      );
+
+      expect(find.byType(MapLegend), findsNothing);
+    });
+  });
+
   testPage('satellite has place names over it, and streets its own', (
     tester,
   ) async {
@@ -460,6 +523,34 @@ void main() {
       expect(
         tester.getBottomLeft(facts.first).dy,
         lessThanOrEqualTo(heading.bottom),
+      );
+    });
+
+    testPage('a legend rides above the sheet', (tester) async {
+      await ColourBy.rested.keep(repo.settings);
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 360,
+      );
+
+      expect(tester.takeException(), isNull);
+      final sheetTop = tester
+          .getTopLeft(
+            find
+                .descendant(
+                  of: find.byType(DraggableScrollableSheet),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .dy;
+      final legend = tester.getRect(find.byType(MapLegend));
+      expect(legend.bottom, lessThanOrEqualTo(sheetTop));
+      expect(
+        legend.top,
+        greaterThanOrEqualTo(tester.getTopLeft(find.byType(FlutterMap)).dy),
       );
     });
 

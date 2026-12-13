@@ -106,7 +106,9 @@ lib/
                       one request a second, results kept); on a narrow
                       window the details or drawing panel in a
                       DraggableScrollableSheet, with the credit and scale
-                      kept clear of it; MapServices, all it reaches
+                      kept clear of it; ColourBy and Shading, what fills
+                      the paddocks and the MapLegend that says so;
+                      MapServices, all it reaches
                       outside the app for, which tests replace
                       (`MapServices.offline`, or with fakes); Locator,
                       My location through geolocator; ImportDialog, shapes
@@ -285,6 +287,13 @@ deliberately: a tile cache in application support would go into the phone's
 backups, and Android skips an app's backup altogether past 25 MB.
 `test/tile_client_test.dart` runs flutter_map's own tile loader against a
 stale tile, so an upgrade that changes how it handles a 304 fails there.
+
+**Amber is what is chosen, and nothing else on the map.** Every scale in
+`Shading` is one blue, and its animals are blue, red and aqua, each checked
+for colour blindness against both bases. A fourth animal can't be told
+apart by everyone, so the rest are *Mixed or other*. When a paddock was
+last grazed is `PaddockSummary.lastGrazed`, folded from the ledger like a
+head count.
 
 **Location is asked for while the app is open, never in the background**, and
 each platform needs its own leave: both location permissions in the Android

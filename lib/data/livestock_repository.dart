@@ -195,10 +195,18 @@ typedef _Link = ({
 });
 
 class PaddockSummary {
-  const PaddockSummary({required this.paddock, required this.mobs});
+  const PaddockSummary({
+    required this.paddock,
+    required this.mobs,
+    this.lastGrazed,
+  });
 
   final Paddock paddock;
   final List<MobLine> mobs;
+
+  /// When its head last fell to zero, while it is empty: null while stocked,
+  /// if never stocked, or where the summary wasn't asked for it.
+  final DateTime? lastGrazed;
 
   int get head => mobs.fold(0, (sum, mob) => sum + mob.head);
   bool get isEmpty => head == 0;
@@ -489,8 +497,9 @@ class LivestockRepository {
   /// the head of it there.
   Future<List<PaddockSummary>> _summaries(
     List<Paddock> paddocks,
-    List<QueryRow> rows,
-  ) async {
+    List<QueryRow> rows, {
+    Map<String, DateTime> emptied = const {},
+  }) async {
     final classes = await _classesById();
 
     final mobs = <String, List<MobLine>>{};
@@ -509,8 +518,45 @@ class LivestockRepository {
 
     return [
       for (final paddock in paddocks)
-        PaddockSummary(paddock: paddock, mobs: mobs[paddock.id] ?? const []),
+        PaddockSummary(
+          paddock: paddock,
+          mobs: mobs[paddock.id] ?? const [],
+          lastGrazed: mobs.containsKey(paddock.id) ? null : emptied[paddock.id],
+        ),
     ];
+  }
+
+  /// Each paddock's latest movement that changed its head. For a paddock
+  /// empty now, that is when it was emptied.
+  Future<Map<String, DateTime>> _lastChanged() async {
+    final rows = await db
+        .customSelect(
+          '''
+          SELECT paddock_id, MAX(occurred_at) AS at FROM (
+            SELECT id, paddock_id, occurred_at FROM (
+              SELECT id, to_paddock_id AS paddock_id, occurred_at, head AS delta
+                FROM movements
+               WHERE deleted_at IS NULL AND to_paddock_id IS NOT NULL
+              UNION ALL
+              SELECT id, from_paddock_id, occurred_at, -head
+                FROM movements
+               WHERE deleted_at IS NULL AND from_paddock_id IS NOT NULL
+            )
+             GROUP BY id, paddock_id
+            -- Ageing and tagging in place leave the paddock's head as it was.
+            HAVING SUM(delta) <> 0
+          )
+           GROUP BY paddock_id
+          ''',
+          readsFrom: {db.movements},
+        )
+        .get();
+    return {
+      for (final row in rows)
+        row.read<String>('paddock_id'): DateTime.parse(
+          row.read<String>('at'),
+        ).toLocal(),
+    };
   }
 
   /// Every property with its paddocks and their mobs, the tags on hand, and
@@ -545,7 +591,11 @@ class LivestockRepository {
                     ..where((p) => p.deletedAt.isNull())
                     ..orderBy([(p) => OrderingTerm(expression: p.name)]))
                   .get();
-          final summaries = await _summaries(paddocks, rows);
+          final summaries = await _summaries(
+            paddocks,
+            rows,
+            emptied: await _lastChanged(),
+          );
           final properties = await this.properties()
             ..sort((a, b) => a.name.compareTo(b.name));
 

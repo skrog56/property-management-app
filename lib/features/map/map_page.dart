@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../data/boundary.dart';
+import '../../data/app_settings.dart';
 import '../../data/boundary_fit.dart';
 import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
@@ -19,6 +20,7 @@ import '../properties/name_dialog.dart';
 import 'boundary_draft.dart';
 import 'boundary_editor.dart';
 import 'camera_glide.dart';
+import 'colour_by.dart';
 import 'farm_map.dart';
 import 'import_dialog.dart';
 import 'locator.dart';
@@ -893,6 +895,9 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
               placeNames: MapBase.placeNamesOf(_repository!.settings),
               onPlaceNames: (on) =>
                   MapBase.keepPlaceNames(_repository!.settings, on),
+              colourBy: ColourBy.of(_repository!.settings),
+              onColourBy: (by) => by.keep(_repository!.settings),
+              unit: _repository!.settings.areaUnit,
             ),
             onZoomIn: () => _zoomBy(1),
             onZoomOut: () => _zoomBy(-1),
@@ -1073,6 +1078,18 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     final chosen = _chosen;
     final draft = _drawing ? _draft : null;
     final editing = _editing;
+    final settings = _repository!.settings;
+    final shading = Shading(
+      ColourBy.of(settings),
+      [
+        for (final k in map.paddocks)
+          if (k.shape != null) k,
+      ],
+      dark: base.isDark,
+      unit: settings.areaUnit,
+      stockedFill: palette.fill,
+      now: DateTime.now(),
+    );
 
     // Rebuilt as the camera moves, for the labels that fit at its zoom.
     List<Polygon<MapItem>> shapes(MapCamera camera) => [
@@ -1092,8 +1109,10 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
             shape.corners,
             item: paddock.item,
             chosen: paddock.item == chosen,
-            empty: paddock.summary.isEmpty,
-            label: draft == null ? _labelFor(paddock, camera, palette) : null,
+            fill: shading.fillOf(paddock),
+            label: draft == null
+                ? _labelFor(paddock, camera, palette, shading)
+                : null,
             guide: draft != null,
           ),
     ];
@@ -1232,6 +1251,21 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
             ),
           ),
         ),
+        if (draft == null && shading.legend.isNotEmpty)
+          _clearOfSheet(
+            Align(
+              alignment: AlignmentDirectional.bottomStart,
+              child: Padding(
+                // Above the scale bar.
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 12, 44),
+                child: MapLegend(
+                  title: shading.by.label(settings.areaUnit),
+                  entries: shading.legend,
+                  outline: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
         if (widget.services.tiles)
           _clearOfSheet(
             base.attribution(
@@ -1266,14 +1300,20 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// What of [paddock]'s name and head fits inside it on the screen: both,
   /// its name alone, or nothing. The layer itself leaves out a label wider
   /// than the shape, but not one taller, and drops the whole of it.
-  String? _labelFor(MappedPaddock paddock, MapCamera camera, _Palette palette) {
+  String? _labelFor(
+    MappedPaddock paddock,
+    MapCamera camera,
+    _Palette palette,
+    Shading shading,
+  ) {
     final extent = paddock.extent;
     if (extent == null) return null;
     final room =
         camera.projectAtZoom(extent.southEast) -
         camera.projectAtZoom(extent.northWest);
     final name = _textSize(paddock.name, palette.labelStyle);
-    final headLine = '${paddock.head} head';
+    final headLine =
+        '${paddock.head} ${shading.headWord?.call(paddock) ?? 'head'}';
     final head = _textSize(headLine, palette.labelStyle);
 
     bool fits(double width, double height) =>
@@ -1365,7 +1405,7 @@ class _Palette {
     List<LatLng> corners, {
     required MapItem item,
     required bool chosen,
-    required bool empty,
+    required Color? fill,
     required String? label,
     bool guide = false,
   }) => Polygon(
@@ -1374,7 +1414,7 @@ class _Palette {
         ? Colors.transparent
         : chosen
         ? chosenLine.withValues(alpha: 0.3)
-        : fill.withValues(alpha: empty ? 0.12 : 0.35),
+        : fill ?? Colors.transparent,
     borderColor: guide ? guideLine : (chosen ? chosenLine : line),
     borderStrokeWidth: guide ? 1.5 : (chosen ? 4 : 2),
     label: guide ? null : label,
@@ -1708,12 +1748,18 @@ class _LayersButton extends StatelessWidget {
     required this.onBase,
     required this.placeNames,
     required this.onPlaceNames,
+    required this.colourBy,
+    required this.onColourBy,
+    required this.unit,
   });
 
   final MapBase base;
   final ValueChanged<MapBase> onBase;
   final bool placeNames;
   final ValueChanged<bool> onPlaceNames;
+  final ColourBy colourBy;
+  final ValueChanged<ColourBy> onColourBy;
+  final AreaUnit unit;
 
   @override
   Widget build(BuildContext context) {
@@ -1736,6 +1782,23 @@ class _LayersButton extends StatelessWidget {
               : (on) => onPlaceNames(on ?? false),
           child: const Text('Place names'),
         ),
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 12, 4),
+          child: Text(
+            'Colour paddocks by',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        for (final option in ColourBy.values)
+          RadioMenuButton<ColourBy>(
+            value: option,
+            groupValue: colourBy,
+            onChanged: (chosen) => onColourBy(chosen!),
+            child: Text(option.label(unit)),
+          ),
       ],
       builder: (context, menu, _) => IconButton(
         tooltip: 'Layers',

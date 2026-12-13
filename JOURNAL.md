@@ -7,6 +7,61 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-13 — Colour by: the map shows the farm
+
+### What prompted it
+
+Step E, the last step of the map plan that doesn't wait on a deferred
+decision. The map showed only stocked or empty; a manager wants to see where
+the stock is, how hard each paddock is carrying, and which have rested.
+
+### Done
+
+- **Colour paddocks by** stocked or empty (as before), head, head per
+  hectare or acre, days since grazed, or animal, chosen under *Layers* and
+  kept as `map.colourBy`. `Shading` (`colour_by.dart`) turns the choice
+  and the drawn paddocks into a fill for each and the legend's entries.
+- **Days since grazed is derived.** `PaddockSummary.lastGrazed` is the
+  latest movement that changed an empty paddock's head, from a fold over
+  the ledger in `watchOverview`. Ageing and tagging in place are left out,
+  since they change no paddock's head. Nothing is stored.
+- **A legend** in the map's bottom start corner, above the scale bar, and
+  lifted with the sheet on a phone. A tap folds it to its title. It is
+  hidden while drawing, when every shape is a grey guide.
+- **Animal labels say what they are.** Coloured by animal, a paddock reads
+  "40 cattle".
+
+### Decided, and why
+
+- **The palette was checked, not chosen by eye.** The dataviz validator ran
+  each candidate against an imagery-like and a streets-like surface. The
+  scales are one blue: over streets, darker for more, and over imagery,
+  lighter for more, so the faint end still clears 2:1 against each. Blue
+  sits furthest from amber, and from the greens and browns of pasture.
+- **Three animals, not nine.** Every five-hue set failed the colour-blind
+  check, and orange and yellow sit too close to the amber that marks what
+  is chosen. Cattle, sheep and goats are what stations run; anything else,
+  or a paddock with two, is *Mixed or other* in grey. Sheep and goats are
+  close for deuteranopes over imagery, so the label naming the animal is
+  the second cue the validator asks for.
+- **Round steps, at most four.** Equal steps of 1, 2, 2.5 or 5 times a power
+  of ten read as plain ranges ("11 to 20"), where quantiles would give odd
+  ones that shift each time stock moves. Only the steps reached are listed.
+- **Stocked or empty has no legend**; it is the default, and what it means
+  shows on the map.
+- **Fills at 60%**, so the ground still shows; the legend shows each colour
+  whole.
+
+### Open
+
+- B2 (offline areas) waits on the keyed imagery provider, and snapping to
+  roads, rivers and title boundaries waits on its data source. Both were
+  deferred today.
+- DSE per hectare needs a rating on each class, a migration, and waits
+  until someone asks.
+
+---
+
 ## 2026-12-13 — The map on a phone: a sheet, Layers, one search
 
 ### What prompted it

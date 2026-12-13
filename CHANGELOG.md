@@ -43,6 +43,12 @@ same commit — a deliberate act, never a side effect of another change.
     the property is narrower than that.
   - Satellite imagery carries the names of towns and localities over it,
     unless *Place names* is turned off under *Layers*.
+  - **Colour paddocks by** what is in them, under *Layers*: stocked or
+    empty, head, head per hectare (or per acre), days since grazed, or
+    animal. Each but the first has a legend in the map's corner, which a
+    tap folds away. Days since grazed counts from when a paddock was last
+    emptied. Coloured by animal, a paddock's label reads "40 cattle" rather
+    than "40 head". The choice is kept.
   - **The map glides** from one place to the next, zooming out to cross a
     long way and back in as it arrives, rather than jumping. It cuts
     straight there when the device asks for reduced motion, and a drag or
