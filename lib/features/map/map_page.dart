@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -15,6 +16,7 @@ import '../../shell/search_picker.dart';
 import '../../shell/trail_bar.dart';
 import 'boundary_draft.dart';
 import 'boundary_editor.dart';
+import 'camera_glide.dart';
 import 'farm_map.dart';
 import 'import_dialog.dart';
 import 'locator.dart';
@@ -55,12 +57,22 @@ final _australia = LatLngBounds(const LatLng(-44, 112), const LatLng(-10, 154));
 /// How far the camera fits in to one paddock: the imagery gets no sharper.
 const _closest = 17.0;
 
+/// How far out and in the map goes.
+const _farthest = 3.0, _deepest = 21.0;
+
 const _panelWidth = 360.0;
 
-class _MapPageState extends State<MapPage> {
+class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   LivestockRepository? _repository;
   late Stream<Overview> _overview;
   final _camera = MapController();
+  late final _glide = CameraGlide(_camera, this);
+
+  /// Holds the keys that draw, while drawing.
+  final _drawKeys = FocusNode(debugLabel: 'Drawing');
+
+  /// Each label's size, as the shapes' style draws it.
+  final _measured = <(String, TextStyle), Size>{};
   final LayerHitNotifier<MapItem> _hits = ValueNotifier(null);
   final _hovered = ValueNotifier<({MapItem item, Offset at})?>(null);
   Overview? _seen;
@@ -121,6 +133,8 @@ class _MapPageState extends State<MapPage> {
   void dispose() {
     _following?.cancel();
     _draft?.dispose();
+    _drawKeys.dispose();
+    _glide.dispose();
     _camera.dispose();
     _hits.dispose();
     _hovered.dispose();
@@ -149,15 +163,23 @@ class _MapPageState extends State<MapPage> {
     maxZoom: _closest,
   );
 
+  /// The platform asks for less motion, so the camera cuts rather than
+  /// glides.
+  bool get _still => MediaQuery.disableAnimationsOf(context);
+
   void _fitChosen() {
     if (!mounted || !_ready) return;
     if (_latest case final map?) {
-      if (_focus(map) case final bounds?) _camera.fitCamera(_fit(bounds));
+      if (_focus(map) case final bounds?) {
+        _glide.fit(_fit(bounds), instant: _still);
+      }
     }
   }
 
   void _fitEverything() {
-    if (_latest case final map?) _camera.fitCamera(_fit(map.extent));
+    if (_latest case final map?) {
+      _glide.fit(_fit(map.extent), instant: _still);
+    }
   }
 
   /// Chooses [item] from a tap on the map, which leaves the camera alone.
@@ -206,6 +228,11 @@ class _MapPageState extends State<MapPage> {
       },
       null => null,
     };
+    if (_draft != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _draft != null) _drawKeys.requestFocus();
+      });
+    }
   }
 
   void _dropDraft() {
@@ -343,7 +370,7 @@ class _MapPageState extends State<MapPage> {
   }
 
   void _goTo(Fix fix) =>
-      _camera.move(fix.at, math.max(_camera.camera.zoom, 15));
+      _glide.to(fix.at, math.max(_glide.heading.zoom, 15), instant: _still);
 
   /// The device's place on the map, in the blue of every map's.
   List<Widget> _here(Fix fix) => [
@@ -383,9 +410,48 @@ class _MapPageState extends State<MapPage> {
     ),
   ];
 
+  /// From where the camera is heading, so quick presses add up.
   void _zoomBy(double step) {
-    final camera = _camera.camera;
-    _camera.move(camera.center, camera.zoom + step);
+    final heading = _glide.heading;
+    _glide.to(
+      heading.center,
+      (heading.zoom + step).clamp(_farthest, _deepest),
+      instant: _still,
+      duration: const Duration(milliseconds: 250),
+    );
+  }
+
+  /// Esc, Enter, Delete and undo while drawing.
+  KeyEventResult _drawKey(FocusNode node, KeyEvent event) {
+    final draft = _drawing ? _draft : null;
+    if (draft == null || event is KeyUpEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final keys = HardwareKeyboard.instance;
+
+    if (key == LogicalKeyboardKey.keyZ &&
+        (keys.isControlPressed || keys.isMetaPressed) &&
+        !keys.isShiftPressed) {
+      draft.undo();
+      return KeyEventResult.handled;
+    }
+    if (event is KeyRepeatEvent) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.escape) {
+      _cancelDrawing();
+      return KeyEventResult.handled;
+    }
+    // Enter and Delete belong to a button that has the focus.
+    if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      if (draftBlocker(draft) == null && !_saving) _save();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.delete ||
+        key == LogicalKeyboardKey.backspace) {
+      draft.removeSelected();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
@@ -441,8 +507,13 @@ class _MapPageState extends State<MapPage> {
                 ),
         );
 
+        final keyed = Focus(
+          focusNode: _drawKeys,
+          onKeyEvent: _drawKey,
+          child: page,
+        );
         final draft = _draft;
-        if (!_drawing || draft == null) return page;
+        if (!_drawing || draft == null) return keyed;
         // The system's back, which the bar's own back arrow and crumbs ask
         // through mayLeave.
         return ListenableBuilder(
@@ -457,7 +528,7 @@ class _MapPageState extends State<MapPage> {
             },
             child: child!,
           ),
-          child: page,
+          child: keyed,
         );
       },
     );
@@ -501,7 +572,7 @@ class _MapPageState extends State<MapPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_ready) return;
       final bounds = fresh.property(propertyId)?.extent ?? fresh.extent;
-      _camera.fitCamera(_fit(bounds));
+      _glide.fit(_fit(bounds), instant: _still);
     });
   }
 
@@ -565,12 +636,13 @@ class _MapPageState extends State<MapPage> {
                 child: PlaceFinder(
                   search: places,
                   near: () => _camera.camera.visibleBounds,
-                  onFound: (place) => _camera.fitCamera(
+                  onFound: (place) => _glide.fit(
                     CameraFit.bounds(
                       bounds: place.bounds,
                       padding: const EdgeInsets.all(48),
                       maxZoom: 15,
                     ),
+                    instant: _still,
                   ),
                 ),
               ),
@@ -691,7 +763,8 @@ class _MapPageState extends State<MapPage> {
     final chosen = _chosen;
     final draft = _drawing ? _draft : null;
 
-    final shapes = [
+    // Rebuilt as the camera moves, for the labels that fit at its zoom.
+    List<Polygon<MapItem>> shapes(MapCamera camera) => [
       for (final property in map.properties)
         if (property.shape case final shape?
             when draft == null || property.item != chosen)
@@ -709,7 +782,7 @@ class _MapPageState extends State<MapPage> {
             item: paddock.item,
             chosen: paddock.item == chosen,
             empty: paddock.summary.isEmpty,
-            label: '${paddock.name}\n${paddock.head} head',
+            label: draft == null ? _labelFor(paddock, camera, palette) : null,
             guide: draft != null,
           ),
     ];
@@ -718,8 +791,8 @@ class _MapPageState extends State<MapPage> {
       mapController: _camera,
       options: MapOptions(
         initialCameraFit: _fit(_focus(map) ?? map.extent),
-        minZoom: 3,
-        maxZoom: 21,
+        minZoom: _farthest,
+        maxZoom: _deepest,
         backgroundColor: palette.background,
         interactionOptions: InteractionOptions(
           // North stays up, as a farm map is read. While drawing, a second
@@ -737,31 +810,35 @@ class _MapPageState extends State<MapPage> {
           draft?.add(snapToGuides(draft.guides, at, _camera.camera));
         },
         onMapReady: () => _ready = true,
+        // A hand on the map takes over from a glide.
+        onMapEvent: (event) {
+          if (event.source != MapEventSource.mapController) _glide.stop();
+        },
       ),
       children: [
-        if (widget.services.tiles) base.layer(),
-        if (draft != null)
-          PolygonLayer<MapItem>(polygons: shapes)
-        else
-          MouseRegion(
-            hitTestBehavior: HitTestBehavior.deferToChild,
-            cursor: SystemMouseCursors.click,
-            onHover: (event) => _hovered.value = switch (_hits.value) {
-              LayerHitResult(:final hitValues) when hitValues.isNotEmpty => (
-                item: hitValues.first,
-                at: event.localPosition,
-              ),
-              _ => null,
-            },
-            onExit: (_) => _hovered.value = null,
-            child: GestureDetector(
-              onTap: () => _tap(_hits.value?.hitValues.firstOrNull),
-              child: PolygonLayer<MapItem>(
-                hitNotifier: _hits,
-                polygons: shapes,
-              ),
-            ),
-          ),
+        if (widget.services.tiles) ...base.layers(),
+        Builder(
+          builder: (context) => draft != null
+              ? PolygonLayer<MapItem>(polygons: shapes(MapCamera.of(context)))
+              : MouseRegion(
+                  hitTestBehavior: HitTestBehavior.deferToChild,
+                  cursor: SystemMouseCursors.click,
+                  onHover: (event) => _hovered.value = switch (_hits.value) {
+                    LayerHitResult(:final hitValues)
+                        when hitValues.isNotEmpty =>
+                      (item: hitValues.first, at: event.localPosition),
+                    _ => null,
+                  },
+                  onExit: (_) => _hovered.value = null,
+                  child: GestureDetector(
+                    onTap: () => _tap(_hits.value?.hitValues.firstOrNull),
+                    child: PolygonLayer<MapItem>(
+                      hitNotifier: _hits,
+                      polygons: shapes(MapCamera.of(context)),
+                    ),
+                  ),
+                ),
+        ),
         // The chosen outline again, over the shapes that share its edges: a
         // property's paddocks are drawn above it. It takes no taps, so a tap
         // still finds the shape beneath.
@@ -808,6 +885,7 @@ class _MapPageState extends State<MapPage> {
                       child: _PropertyLabel(
                         property: property,
                         chosen: property.item == chosen,
+                        measure: _measure,
                         onTap: () => _tap(property.item),
                         onHover: (at) => _hovered.value = at == null
                             ? null
@@ -818,13 +896,63 @@ class _MapPageState extends State<MapPage> {
             ],
           ),
         if (_fix case final fix?) ..._here(fix),
+        // It paints over the map, so it must not take a tap meant for it.
+        IgnorePointer(
+          child: Scalebar(
+            alignment: AlignmentDirectional.bottomStart.resolve(
+              Directionality.of(context),
+            ),
+            textStyle: palette.scaleStyle,
+            lineColor: palette.scaleStyle.color!,
+            padding: const EdgeInsets.all(12),
+          ),
+        ),
         if (widget.services.tiles) base.attribution(),
       ],
     );
 
-    return draft == null
-        ? flutterMap
-        : MouseRegion(cursor: SystemMouseCursors.precise, child: flutterMap);
+    if (draft == null) return flutterMap;
+    return Listener(
+      // Back to the map's keys from a button that took them.
+      onPointerDown: (_) => _drawKeys.requestFocus(),
+      child: MouseRegion(cursor: SystemMouseCursors.precise, child: flutterMap),
+    );
+  }
+
+  /// [text]'s size as [style] lays it out, kept for the next frame.
+  Size _measure(String text, TextStyle style) {
+    if (_measured.length > 500) _measured.clear();
+    return _measured.putIfAbsent((text, style), () {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final size = painter.size;
+      painter.dispose();
+      return size;
+    });
+  }
+
+  /// What of [paddock]'s name and head fits inside it on the screen: both,
+  /// its name alone, or nothing. The layer itself leaves out a label wider
+  /// than the shape, but not one taller, and drops the whole of it.
+  String? _labelFor(MappedPaddock paddock, MapCamera camera, _Palette palette) {
+    final extent = paddock.extent;
+    if (extent == null) return null;
+    final room =
+        camera.projectAtZoom(extent.southEast) -
+        camera.projectAtZoom(extent.northWest);
+    final name = _measure(paddock.name, palette.labelStyle);
+    final headLine = '${paddock.head} head';
+    final head = _measure(headLine, palette.labelStyle);
+
+    bool fits(double width, double height) =>
+        room.dx >= width + 16 && room.dy >= height + 8;
+    if (fits(math.max(name.width, head.width), name.height + head.height)) {
+      return '${paddock.name}\n$headLine';
+    }
+    if (fits(name.width, name.height)) return paddock.name;
+    return null;
   }
 }
 
@@ -853,6 +981,15 @@ class _Palette {
           ? Colors.white.withValues(alpha: 0.55)
           : Colors.black.withValues(alpha: 0.45),
       fill = theme.colorScheme.primaryFixed,
+      scaleStyle = theme.textTheme.labelMedium!.copyWith(
+        color: base.isDark ? Colors.white : Colors.black,
+        shadows: [
+          Shadow(
+            color: base.isDark ? Colors.black : Colors.white,
+            blurRadius: 3,
+          ),
+        ],
+      ),
       // The layer paints its labels itself, so nothing is inherited.
       labelStyle = theme.textTheme.labelLarge!.copyWith(
         color: base.isDark ? Colors.white : theme.colorScheme.onPrimaryFixed,
@@ -873,6 +1010,7 @@ class _Palette {
   /// colour.
   final Color guideLine;
   final Color fill;
+  final TextStyle scaleStyle;
   final TextStyle labelStyle;
 
   Polygon<MapItem> property(
@@ -898,7 +1036,7 @@ class _Palette {
     required MapItem item,
     required bool chosen,
     required bool empty,
-    required String label,
+    required String? label,
     bool guide = false,
   }) => Polygon(
     points: corners,
@@ -921,12 +1059,14 @@ class _PropertyLabel extends StatelessWidget {
   const _PropertyLabel({
     required this.property,
     required this.chosen,
+    required this.measure,
     required this.onTap,
     required this.onHover,
   });
 
   final MappedProperty property;
   final bool chosen;
+  final Size Function(String text, TextStyle style) measure;
   final VoidCallback onTap;
 
   /// Where the pointer is, in the map's own coordinates, or null once it has
@@ -938,6 +1078,19 @@ class _PropertyLabel extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final camera = MapCamera.of(context);
+    final style = theme.textTheme.labelLarge!.copyWith(
+      color: chosen ? Colors.black : colors.onSurface,
+    );
+    final extent = property.extent!;
+    final across =
+        camera.projectAtZoom(extent.northEast).dx -
+        camera.projectAtZoom(extent.northWest).dx;
+    final full = '${property.name} · ${property.head} head';
+    // Its name alone while the property is narrower than the whole label,
+    // as it is when zoomed out among its neighbours.
+    final text = across >= measure(full, style).width + 24
+        ? full
+        : property.name;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -963,12 +1116,10 @@ class _PropertyLabel extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Text(
-              '${property.name} · ${property.head} head',
+              text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: chosen ? Colors.black : colors.onSurface,
-              ),
+              style: style,
             ),
           ),
         ),

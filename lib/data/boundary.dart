@@ -94,6 +94,30 @@ class Boundary {
     return (total * _radius * _radius / 2).abs();
   }
 
+  /// Metres from [a] to [b] along the sphere [areaOf] measures on.
+  static double metresBetween(LatLng a, LatLng b) {
+    final dLat = _radians(b.latitude - a.latitude);
+    final dLng = _radians(b.longitude - a.longitude);
+    final h =
+        math.pow(math.sin(dLat / 2), 2) +
+        math.cos(_radians(a.latitude)) *
+            math.cos(_radians(b.latitude)) *
+            math.pow(math.sin(dLng / 2), 2);
+    return 2 * _radius * math.asin(math.min(1, math.sqrt(h)));
+  }
+
+  /// Metres around [corners], back to the first, which may not yet be a
+  /// boundary.
+  static double perimeterOf(List<LatLng> corners) {
+    final n = corners.length;
+    if (n < 2) return 0;
+    var total = 0.0;
+    for (var i = 0; i < n; i++) {
+      total += metresBetween(corners[i], corners[(i + 1) % n]);
+    }
+    return total;
+  }
+
   /// The authalic radius.
   static const _radius = 6371007.2;
 

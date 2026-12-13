@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -350,6 +351,106 @@ void main() {
     expect(find.byTooltip('Show satellite'), findsOneWidget);
   });
 
+  testPage('satellite has place names over it, and streets its own', (
+    tester,
+  ) async {
+    expect(MapBase.satellite.layers(), hasLength(2));
+    expect(MapBase.streets.layers(), hasLength(1));
+  });
+
+  group('Camera', () {
+    MapCamera camera(WidgetTester tester) =>
+        MapCamera.of(tester.element(find.byType(PolygonLayer<MapItem>)));
+
+    testPage('zooms glide, and quick presses add up', (tester) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+      final start = camera(tester).zoom;
+
+      await tester.tap(find.byTooltip('Zoom in'));
+      // The glide's first frame, then a while into it.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final partway = camera(tester).zoom;
+      expect(partway, greaterThan(start));
+      expect(partway, lessThan(start + 1));
+
+      await tester.tap(find.byTooltip('Zoom in'));
+      await settle(tester);
+      expect(camera(tester).zoom, closeTo(start + 2, 1e-9));
+    });
+
+    testPage('a drag takes over from a glide', (tester) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+      final start = camera(tester).zoom;
+
+      await tester.tap(find.byTooltip('Zoom in'));
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.drag(find.byType(FlutterMap), const Offset(80, 0));
+      await settle(tester);
+
+      expect(camera(tester).zoom, lessThan(start + 1));
+    });
+
+    testPage('cuts instead of gliding when the platform asks for less motion', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+      final start = camera(tester).zoom;
+
+      await tester.tap(find.byTooltip('Zoom in'));
+      await tester.pump();
+
+      expect(camera(tester).zoom, closeTo(start + 1, 1e-9));
+    });
+
+    testPage('shows a scale', (tester) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+
+      expect(find.byType(Scalebar), findsOneWidget);
+    });
+
+    testPage("a paddock's label drops its head, then its name, as it shrinks", (
+      tester,
+    ) async {
+      // A strip four times as wide as it is tall, so there is a zoom where
+      // its name fits and a second line doesn't.
+      final lane = await repo.createPaddock(
+        property,
+        'Lane',
+        boundary: _rectangle(0.002, 0.01, 0.002, 0.009),
+      );
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$lane',
+        width: 1300,
+      );
+      final controller = MapController.of(
+        tester.element(find.byType(PolygonLayer<MapItem>)),
+      );
+      String? label() => tester
+          .widget<PolygonLayer<MapItem>>(find.byType(PolygonLayer<MapItem>))
+          .polygons
+          .singleWhere((p) => p.hitValue == PaddockItem(lane))
+          .label;
+
+      expect(label(), 'Lane\n0 head');
+      final seen = <String?>[];
+      for (var zoom = camera(tester).zoom; zoom > 8; zoom -= 0.25) {
+        controller.move(camera(tester).center, zoom);
+        await tester.pump();
+        if (seen.isEmpty || seen.last != label()) seen.add(label());
+      }
+
+      expect(seen, ['Lane\n0 head', 'Lane', null]);
+    });
+  });
+
   testPage('removing a boundary keeps the area', (tester) async {
     final before = await repo.paddocksIn(property);
     final hectares = before.firstWhere((p) => p.id == northFlat).hectares;
@@ -476,6 +577,107 @@ void main() {
         },
       );
     }
+
+    testPage(
+      'each edge long enough shows its length, and the panel all of them',
+      (tester) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?paddock=$houseYards&draw=1',
+          width: 1300,
+        );
+        final lengths = find.byWidgetPredicate(
+          (w) => w is Text && RegExp(r'^[\d.]+ k?m$').hasMatch(w.data ?? ''),
+        );
+
+        await tapMap(tester, -60, -60);
+        await tapMap(tester, 60, -60);
+        expect(lengths, findsOneWidget);
+        expect(find.textContaining('Perimeter'), findsNothing);
+        await tapMap(tester, 0, 60);
+        expect(lengths, findsNWidgets(3));
+        expect(find.textContaining('Perimeter '), findsOneWidget);
+
+        // An edge squeezed short on the screen keeps its length to itself.
+        await tester.drag(
+          find.bySemanticsLabel('Corner 2'),
+          const Offset(-90, 0),
+        );
+        await drain(tester);
+        expect(lengths, findsNWidgets(2));
+      },
+    );
+
+    group('Keys', () {
+      Future<void> triangle(WidgetTester tester) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?paddock=$houseYards&draw=1',
+          width: 1300,
+        );
+        await tapMap(tester, -60, -60);
+        await tapMap(tester, 60, -60);
+        await tapMap(tester, 0, 60);
+      }
+
+      testPage('Ctrl+Z undoes, and Delete removes the chosen corner', (
+        tester,
+      ) async {
+        await triangle(tester);
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await drain(tester);
+        expect(find.bySemanticsLabel('Corner 3'), findsNothing);
+        expect(find.bySemanticsLabel('Corner 2'), findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+        await drain(tester);
+        expect(find.bySemanticsLabel('Corner 2'), findsNothing);
+      });
+
+      testPage('Enter saves', (tester) async {
+        final router = await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?paddock=$houseYards&draw=1',
+          width: 1300,
+        );
+        await tapMap(tester, -60, -60);
+        await tapMap(tester, 60, -60);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await settle(tester);
+        expect(location(router), contains('draw=1'), reason: 'two corners');
+
+        await tapMap(tester, 0, 60);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await settle(tester);
+
+        expect(location(router), '/map?paddock=$houseYards');
+        expect((await yards()).boundary, isNotNull);
+      });
+
+      testPage('Esc asks before discarding', (tester) async {
+        await triangle(tester);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle(tester);
+
+        expect(find.text('Discard this boundary?'), findsOneWidget);
+      });
+
+      testPage('the keys name themselves on the buttons', (tester) async {
+        await triangle(tester);
+
+        expect(find.byTooltip('Ctrl+Z'), findsOneWidget);
+        expect(find.byTooltip('Delete'), findsOneWidget);
+        expect(find.byTooltip('Esc'), findsOneWidget);
+        expect(find.byTooltip('Enter'), findsOneWidget);
+      });
+    });
 
     testPage('edges that cross stop it being saved', (tester) async {
       await pumpRouted(

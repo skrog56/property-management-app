@@ -163,7 +163,8 @@ void main() {
       expect(find.text('Search by OpenStreetMap Nominatim'), findsOneWidget);
 
       await tester.tap(find.text('Roma').last);
-      await drain(tester);
+      // The camera glides there.
+      await settle(tester);
 
       final camera = MapCamera.of(tester.element(find.byType(MarkerLayer)));
       expect(roma.bounds.contains(camera.center), isTrue);

@@ -42,6 +42,10 @@ class BoundaryDraft extends ChangeNotifier {
 
   double get hectares => Boundary.areaOf(_corners) / 10000;
 
+  /// Metres of fence around it, once it has three corners.
+  double get perimeter =>
+      _corners.length < 3 ? 0 : Boundary.perimeterOf(_corners);
+
   /// What saving would store, or null while [fault] stops it.
   Boundary? get boundary => fault == null ? Boundary(_corners) : null;
 

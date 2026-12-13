@@ -7,6 +7,88 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-13 — The map's polish: glide, scale, lengths, keys, labels
+
+### What prompted it
+
+The user wants the map to be state of the art. Reviewed against onX, Gaia
+GPS, Felt and farm mapping tools, it rated 6 out of 10. The way to 9 was
+set out in five steps: polish, working offline, drawing as farms are
+fenced, phones, and colouring paddocks by their stock. This session did the
+first, the polish.
+
+### Done
+
+- **The camera glides.** `CameraGlide` moves the camera along van Wijk and
+  Nuij's smooth zoom, as d3's `interpolateZoom` does: a long way is crossed
+  zoomed out, so Perth to Roma reads as a flight rather than a smear. Every
+  move the app makes goes through it: choosing, fitting everything, a place
+  found, My location, an import, the zoom buttons. A tap on the map still
+  leaves the camera alone.
+- **A scale bar**, flutter_map's own, light over imagery and dark over
+  streets.
+- **Edge lengths and perimeter while drawing.** Each edge shows its length
+  once it is 80 pixels long on screen, and the panel shows the perimeter.
+  Both are measured on the same sphere as the area, through
+  `Boundary.metresBetween` and `perimeterOf`.
+- **Keys while drawing**: Esc, Enter, Delete or Backspace, and Ctrl/⌘+Z.
+- **Labels by what fits**, the height as well as the width, the head line
+  going before the name.
+- **Place names over satellite**, Esri's keyless Boundaries and Places
+  layer, credited with the imagery.
+
+### Decided
+
+- **The glide is hand-rolled**, about a hundred lines, rather than taken
+  from `flutter_map_animations`. One effect didn't justify a dependency that
+  would have to be checked against all six targets.
+- **Flights are kept brisk**: timed by their length as d3 times them, but
+  held between 250 and 800 ms. d3's own timing runs to several seconds for
+  a long flight, too slow for checking a paddock. Zoom buttons take a fixed
+  250 ms, and a press starts from where the camera is heading, so quick
+  presses add up.
+- **Reduced motion is honoured.** When the platform asks for it, through
+  `MediaQuery.disableAnimationsOf`, the camera cuts.
+- **Any event the app didn't make stops a glide**, so a drag or pinch
+  partway through takes over at once.
+- **Enter and Delete give way to a focused button.** The drawing keys hang
+  off a focus node around the whole page. Esc and undo work wherever focus
+  is. Enter and Delete act only while that node holds focus itself, so a
+  keyboard user who tabs to Cancel and presses Enter cancels rather than
+  saves. A press on the map takes focus back. The node is always in the
+  tree, not added for drawing, so starting to draw doesn't rebuild the
+  page beneath it.
+- **Shortcut names follow `defaultTargetPlatform`**, ⌘ on Apple and Ctrl
+  elsewhere. That is text, not layout, so the first invariant doesn't apply.
+  In a browser it reports the host, which is the keyboard in use.
+- **No roads over satellite.** Esri's roads layer draws major roads in
+  amber, which on this map means chosen.
+
+### Found
+
+- **Offline was overstated in the review.** flutter_map 8.4 already caches
+  tiles as they are viewed, up to 1 GB, on every target but the web. Two
+  things undo it: the cache sits where the OS may clear it, and a tile past
+  its HTTP freshness comes back blank, not stale, when the fetch fails.
+  The offline work starts there.
+- **flutter_map already hid a label wider than its shape**, so labels were
+  less cluttered than the review said. It didn't check height, and it
+  dropped the whole label.
+- **Three tests checked the camera too soon** for a glide: My location and
+  a place found, after 400 ms. They now wait a second, as tests already do
+  after navigating.
+
+### Open
+
+- Nothing in this session has been tried by hand: the feel of the glide,
+  whether the scale bar and edge lengths read over bright imagery, and the
+  keys in a browser, where the page has to hold focus.
+- The next step is offline: keeping viewed tiles usable, which needs no
+  decision, and downloading a property ahead of time, which waits on
+  choosing a keyed imagery provider.
+
+---
+
 ## 2026-12-13 — Dev and main, and drawing set apart
 
 ### What prompted it

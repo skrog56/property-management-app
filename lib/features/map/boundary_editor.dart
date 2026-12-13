@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -54,6 +55,24 @@ List<Widget> draftLayers(
       markers: [
         for (var i = 0; i < edges; i++)
           Marker(
+            key: ValueKey('length $i'),
+            point: _between(corners[i], corners[(i + 1) % corners.length]),
+            width: 120,
+            height: 40,
+            // Below the dot that splits the edge.
+            alignment: Alignment.bottomCenter,
+            child: _EdgeLength(
+              from: corners[i],
+              to: corners[(i + 1) % corners.length],
+              dark: base.isDark,
+            ),
+          ),
+      ],
+    ),
+    MarkerLayer(
+      markers: [
+        for (var i = 0; i < edges; i++)
+          Marker(
             key: ValueKey('edge $i'),
             point: _between(corners[i], corners[(i + 1) % corners.length]),
             width: kMinInteractiveDimension,
@@ -85,6 +104,61 @@ List<Widget> draftLayers(
 
 LatLng _between(LatLng a, LatLng b) =>
     LatLng((a.latitude + b.latitude) / 2, (a.longitude + b.longitude) / 2);
+
+/// [metres] as fencing is bought: whole metres, then kilometres.
+String formatLength(double metres) => switch (metres) {
+  < 1000 => '${metres.round()} m',
+  < 10000 => '${(metres / 1000).toStringAsFixed(2)} km',
+  _ => '${(metres / 1000).toStringAsFixed(1)} km',
+};
+
+/// [key] held with the platform's command key, as a tooltip names it. The
+/// host's, in a browser too, which is the keyboard in use.
+String shortcut(String key) => switch (defaultTargetPlatform) {
+  TargetPlatform.macOS || TargetPlatform.iOS => '⌘$key',
+  _ => 'Ctrl+$key',
+};
+
+/// An edge's length, once the edge is long enough on the screen to hold it.
+class _EdgeLength extends StatelessWidget {
+  const _EdgeLength({required this.from, required this.to, required this.dark});
+
+  final LatLng from;
+  final LatLng to;
+  final bool dark;
+
+  static const _shortest = 80.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    final across =
+        camera.latLngToScreenOffset(from) - camera.latLngToScreenOffset(to);
+    if (across.distance < _shortest) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    return IgnorePointer(
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: const StadiumBorder(),
+            color: (dark ? Colors.black : Colors.white).withValues(alpha: 0.7),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            child: Text(
+              formatLength(Boundary.metresBetween(from, to)),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: dark ? Colors.white : Colors.black,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// How near on the screen a corner of a guide draws a corner onto it, and
 /// then an edge.
@@ -391,27 +465,33 @@ class DrawBanner extends StatelessWidget {
                     ],
                   ),
                 ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.onTertiary,
+                Tooltip(
+                  message: 'Esc',
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.onTertiary,
+                    ),
+                    onPressed: onCancel,
+                    child: const Text('Cancel'),
                   ),
-                  onPressed: onCancel,
-                  child: const Text('Cancel'),
                 ),
                 const SizedBox(width: 4),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.onTertiary,
-                    foregroundColor: colors.tertiary,
-                    disabledBackgroundColor: colors.onTertiary.withValues(
-                      alpha: 0.24,
+                Tooltip(
+                  message: 'Enter',
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.onTertiary,
+                      foregroundColor: colors.tertiary,
+                      disabledBackgroundColor: colors.onTertiary.withValues(
+                        alpha: 0.24,
+                      ),
+                      disabledForegroundColor: colors.onTertiary.withValues(
+                        alpha: 0.7,
+                      ),
                     ),
-                    disabledForegroundColor: colors.onTertiary.withValues(
-                      alpha: 0.7,
-                    ),
+                    onPressed: blocker == null ? onSave : null,
+                    child: const Text('Save'),
                   ),
-                  onPressed: blocker == null ? onSave : null,
-                  child: const Text('Save'),
                 ),
               ],
             ),
@@ -483,6 +563,8 @@ class DrawPanel extends StatelessWidget {
                 _ => 'Area $area',
               }, style: theme.textTheme.titleMedium),
             ],
+            if (draft.corners.length >= 3)
+              Text('Perimeter ${formatLength(draft.perimeter)}', style: muted),
             if (stray != null) ...[
               const SizedBox(height: 4),
               Text(
@@ -496,17 +578,23 @@ class DrawPanel extends StatelessWidget {
             Wrap(
               spacing: 4,
               children: [
-                TextButton.icon(
-                  onPressed: draft.canUndo ? draft.undo : null,
-                  icon: const Icon(Icons.undo),
-                  label: const Text('Undo'),
+                Tooltip(
+                  message: shortcut('Z'),
+                  child: TextButton.icon(
+                    onPressed: draft.canUndo ? draft.undo : null,
+                    icon: const Icon(Icons.undo),
+                    label: const Text('Undo'),
+                  ),
                 ),
-                TextButton.icon(
-                  onPressed: draft.selected == null
-                      ? null
-                      : draft.removeSelected,
-                  icon: const Icon(Icons.remove_circle_outline),
-                  label: const Text('Delete corner'),
+                Tooltip(
+                  message: 'Delete',
+                  child: TextButton.icon(
+                    onPressed: draft.selected == null
+                        ? null
+                        : draft.removeSelected,
+                    icon: const Icon(Icons.remove_circle_outline),
+                    label: const Text('Delete corner'),
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: draft.corners.isEmpty ? null : draft.clear,

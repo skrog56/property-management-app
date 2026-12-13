@@ -38,8 +38,15 @@ same commit — a deliberate act, never a side effect of another change.
   and paddock over satellite imagery or a street map. Switch between them on
   the map; the choice is kept.
   - Each paddock shows its name and head where the map is zoomed in far
-    enough to fit them, and each property its name and head above its north
-    edge.
+    enough to fit them, its name alone where only that fits, and each
+    property its name and head above its north edge, its name alone once
+    the property is narrower than that.
+  - Satellite imagery carries the names of towns and localities over it.
+  - **The map glides** from one place to the next, zooming out to cross a
+    long way and back in as it arrives, rather than jumping. It cuts
+    straight there when the device asks for reduced motion, and a drag or
+    pinch takes over at once. Quick presses of zoom add up.
+  - A scale bar sits in the map's bottom corner.
   - With a mouse, pointing at a shape shows its head, mobs and area.
   - A tap chooses a property or paddock, outlined in amber, a colour nothing
     else on the map uses, and shows its details: beside the map on a wide
@@ -66,6 +73,11 @@ same commit — a deliberate act, never a side effect of another change.
   - A tap on the map adds a corner after the chosen one. A corner is chosen
     by a tap and moved by a drag, and a dot between two corners drags out a
     new one. *Undo*, *Delete corner* and *Clear* sit beside the area so far.
+  - Each edge long enough on the screen shows its length, and the panel
+    shows the perimeter beside the area.
+  - With a keyboard, Esc cancels, Enter saves, Delete removes the chosen
+    corner and Ctrl+Z (⌘Z on Apple keyboards) undoes. Each button's
+    tooltip names its key.
   - Saving needs at least three corners and edges that don't cross.
   - **A paddock lies within its property.** A corner put or dragged near the
     property's boundary snaps onto its edge or corner, so a shared fence

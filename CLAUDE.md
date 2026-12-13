@@ -94,7 +94,10 @@ lib/
                       holds the corners and their undo, what
                       they must lie within or take in, and its guides,
                       which `snapToGuides` puts a corner onto);
-                      PlaceFinder, a search by name through Nominatim,
+                      CameraGlide, which every move the app makes
+                      goes through rather than `fitCamera` or `move`,
+                      so the camera glides, or cuts when motion is
+                      reduced; PlaceFinder, a search by name through Nominatim,
                       whose policy it keeps (on submit only, one request a
                       second, results kept); MapServices, all it reaches
                       outside the app for, which tests replace

@@ -59,7 +59,8 @@ void main() {
     expect(find.bySemanticsLabel('You are here'), findsNothing);
 
     locator.fixes.add(const Fix(roma, metres: 30));
-    await drain(tester);
+    // The camera glides there.
+    await settle(tester);
 
     expect(find.bySemanticsLabel('You are here'), findsOneWidget);
     expect(camera(tester).center.latitude, closeTo(roma.latitude, 1e-6));
@@ -70,7 +71,7 @@ void main() {
     await tester.drag(find.byType(FlutterMap), const Offset(200, 0));
     await drain(tester);
     await tester.tap(find.byTooltip('My location'));
-    await drain(tester);
+    await settle(tester);
     expect(locator.asked, 1);
     expect(camera(tester).center.longitude, closeTo(roma.longitude, 1e-6));
 

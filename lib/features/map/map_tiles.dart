@@ -17,6 +17,12 @@ enum MapBase {
     // Deeper, rural imagery runs out, and Esri sends a grey "Map data not yet
     // available" tile rather than an error, so the zoom past this stretches.
     maxNativeZoom: 18,
+    // Towns and localities over the imagery, as Esri's own hybrid has them.
+    // Its roads layer is left out: major roads are drawn in the amber that
+    // marks what is chosen.
+    labelsUrl:
+        'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/'
+        'World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
   ),
   streets(
     label: 'Streets',
@@ -30,12 +36,16 @@ enum MapBase {
     required this.icon,
     required this.url,
     required this.maxNativeZoom,
+    this.labelsUrl,
   });
 
   final String label;
   final IconData icon;
   final String url;
   final int maxNativeZoom;
+
+  /// Place names drawn over it, where it has none of its own.
+  final String? labelsUrl;
 
   /// Whether the background is mostly dark, so shapes are drawn light on it.
   bool get isDark => this == satellite;
@@ -49,11 +59,20 @@ enum MapBase {
 
   /// OpenStreetMap blocks requests from a native app that does not name
   /// itself. A browser sends its own User-Agent whatever this says.
-  Widget layer() => TileLayer(
-    urlTemplate: url,
-    userAgentPackageName: 'com.skrog.propertyManagementApp',
-    maxNativeZoom: maxNativeZoom,
-  );
+  List<Widget> layers() => [
+    TileLayer(
+      urlTemplate: url,
+      userAgentPackageName: 'com.skrog.propertyManagementApp',
+      maxNativeZoom: maxNativeZoom,
+    ),
+    if (labelsUrl case final labels?)
+      TileLayer(
+        urlTemplate: labels,
+        userAgentPackageName: 'com.skrog.propertyManagementApp',
+        // Its tiles run deeper than the imagery's, so names stay sharp.
+        maxNativeZoom: 20,
+      ),
+  ];
 
   /// The credit each server's terms ask for, left open for at least the five
   /// seconds OpenStreetMap's do.
@@ -61,8 +80,9 @@ enum MapBase {
     initialExpansionDuration: const Duration(seconds: 6),
     expandedBuilder: (context) => switch (this) {
       satellite => const Text(
-        'Powered by Esri · Esri, Vantor, Earthstar Geographics, '
-        'and the GIS User Community',
+        'Powered by Esri · Imagery: Esri, Vantor, Earthstar Geographics, '
+        'and the GIS User Community · Places: Esri, HERE, Garmin, '
+        '© OpenStreetMap contributors',
       ),
       streets => GestureDetector(
         onTap: () =>
