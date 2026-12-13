@@ -57,6 +57,11 @@ same commit — a deliberate act, never a side effect of another change.
   corner by corner, from *Draw* in the map's bar, *Draw boundary* or *Redraw
   boundary* beside its details, or *Draw on map* on its page while it has
   none.
+  - **Drawing looks unlike browsing.** While a boundary is drawn, a banner
+    across the top of the map names it and holds *Cancel* and *Save*, with
+    what stops saving beneath its name, and the map is framed in the same
+    colour. Every other shape becomes a thin grey guide without its label,
+    and *Find a place* is put away until drawing ends.
   - A tap on the map adds a corner after the chosen one. A corner is chosen
     by a tap and moved by a drag, and a dot between two corners drags out a
     new one. *Undo*, *Delete corner* and *Clear* sit beside the area so far.

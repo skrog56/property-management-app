@@ -90,7 +90,8 @@ lib/
                       streets tiles (MapBase, the one place they're defined),
                       chosen by tap or `?property=` / `?paddock=` on its
                       URL, and `&draw=1` while its boundary is drawn
-                      (BoundaryDraft, the corners and their undo, what
+                      (DrawBanner and a frame mark it, and BoundaryDraft
+                      holds the corners and their undo, what
                       they must lie within or take in, and its guides,
                       which `snapToGuides` puts a corner onto);
                       PlaceFinder, a search by name through Nominatim,

@@ -7,6 +7,57 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-13 — Dev and main, and drawing set apart
+
+### What prompted it
+
+The user split the branches: `main` is what is deployed, and work is now
+committed and pushed to `dev`. Then, back on the map, they wanted a clearer
+line between drawing and viewing. Drawing had differed only by a crumb, the
+side panel's tools and fainter outlines, so the map looked much the same
+either way.
+
+### Decided
+
+- **`dev` took the seven unpushed map commits**, and local `main` went back
+  to `origin/main`. None of the map had been deployed, so it reaches `main`
+  only when `dev` is merged.
+- **CI runs on `dev` too, but only analyses and tests it.** The six platform
+  builds, macOS at ten times the cost, run on `main` and on pull requests, so
+  the pull request that takes `dev` to `main` builds everything before it
+  deploys.
+- **Drawing is marked by a banner and a frame**, the user's choice over a
+  View / Draw switch in the bar or a separate drawing screen. The banner
+  names what is drawn. The frame is the same tertiary colour as the draft.
+- **Cancel and Save moved into the banner.** That puts Save beside whatever
+  blocks it, as a form's buttons sit under its blocker. It stays in reach at
+  the top of a phone's map, and there is only one Save. The panel keeps the
+  area, the warning about anything outside, and Undo, Delete corner and
+  Clear.
+- **Every other shape is a thin grey guide** with no label, and Find a place
+  is put away while drawing, both the user's choices. The map controls stay:
+  zooming, switching base and finding yourself are still drawing tools.
+- **The map widget is kept through the change.** The banner is added above it
+  in a column, and the map is keyed, so the camera stays put entering and
+  leaving drawing. A test checks the camera.
+
+### Verification
+
+- `flutter analyze` clean and the full suite passing. A new test enters
+  drawing from *Redraw boundary* and checks the banner, Find a place gone,
+  the guides thin and unlabelled, the camera unmoved, and Cancel in the
+  banner leaving.
+- Rendered with real fonts: viewing and drawing on a wide window over
+  satellite, and drawing on a phone over streets.
+
+### Open
+
+- The chosen shape when viewing is outlined in the tertiary colour, as the
+  draft and frame are. With the banner there they can't be confused, but
+  it's one colour doing two jobs.
+
+---
+
 ## 2026-12-05 — Paddocks within their property
 
 ### What prompted it

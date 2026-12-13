@@ -543,10 +543,16 @@ class _MapPageState extends State<MapPage> {
 
   Widget _layout(FarmMap map, MapBase base, {required bool wide}) {
     final chosen = _chosen;
+    final draft = _drawing ? _draft : null;
+    final colors = Theme.of(context).colorScheme;
+    final paddock = map.paddock(widget.paddockId);
+    final property = map.property(widget.propertyId);
+    final name = paddock?.name ?? property?.name ?? '';
+
     final view = Stack(
       children: [
         Positioned.fill(child: _map(map, base)),
-        if (widget.services.places case final places?)
+        if (widget.services.places case final places? when draft == null)
           PositionedDirectional(
             top: 12,
             start: 12,
@@ -595,23 +601,44 @@ class _MapPageState extends State<MapPage> {
                   child: HoverCard(map: map, item: hovered.item),
                 ),
         ),
+        if (draft != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: colors.tertiary, width: 4),
+                ),
+              ),
+            ),
+          ),
       ],
     );
 
-    final draft = _draft;
+    // The banner and frame that set drawing apart. The map keeps its key, so
+    // the banner arriving above it doesn't rebuild it from scratch.
+    final framed = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (draft != null)
+          DrawBanner(
+            draft: draft,
+            name: name,
+            onCancel: _cancelDrawing,
+            onSave: _saving ? null : _save,
+          ),
+        Expanded(key: const ValueKey('map'), child: view),
+      ],
+    );
+
     final Widget details;
-    if (_drawing && draft != null) {
-      final paddock = map.paddock(widget.paddockId);
-      final property = map.property(widget.propertyId);
+    if (draft != null) {
       details = DrawPanel(
         draft: draft,
-        name: paddock?.name ?? property?.name ?? '',
+        name: name,
         unit: _repository!.settings.areaUnit,
         hectaresNow: paddock?.row.hectares,
         within: paddock?.property.name,
         held: [for (final k in _held(property)) k.name],
-        onCancel: _cancelDrawing,
-        onSave: _saving ? null : _save,
       );
     } else {
       details = MapDetails(
@@ -630,7 +657,7 @@ class _MapPageState extends State<MapPage> {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: view),
+          Expanded(child: framed),
           const VerticalDivider(width: 1, thickness: 1),
           SizedBox(width: _panelWidth, child: details),
         ],
@@ -642,7 +669,7 @@ class _MapPageState extends State<MapPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: view),
+        Expanded(child: framed),
         if (chosen != null)
           ConstrainedBox(
             constraints: BoxConstraints(
@@ -795,6 +822,9 @@ class _Palette {
       chosenLine = base.isDark
           ? theme.colorScheme.tertiaryFixed
           : theme.colorScheme.onTertiaryFixedVariant,
+      guideLine = base.isDark
+          ? Colors.white.withValues(alpha: 0.55)
+          : Colors.black.withValues(alpha: 0.45),
       fill = theme.colorScheme.primaryFixed,
       // The layer paints its labels itself, so nothing is inherited.
       labelStyle = theme.textTheme.labelLarge!.copyWith(
@@ -811,11 +841,12 @@ class _Palette {
   final Color background;
   final Color line;
   final Color chosenLine;
+
+  /// Every shape beside the one being drawn, in grey, so only that one is in
+  /// colour.
+  final Color guideLine;
   final Color fill;
   final TextStyle labelStyle;
-
-  /// A shape beside the one being drawn, faint, to draw against.
-  Color _guide(Color color) => color.withValues(alpha: 0.6);
 
   Polygon<MapItem> property(
     List<LatLng> corners, {
@@ -827,8 +858,8 @@ class _Palette {
     color: guide
         ? Colors.transparent
         : fill.withValues(alpha: chosen ? 0.16 : 0.06),
-    borderColor: guide ? _guide(line) : (chosen ? chosenLine : line),
-    borderStrokeWidth: chosen ? 4 : 3,
+    borderColor: guide ? guideLine : (chosen ? chosenLine : line),
+    borderStrokeWidth: guide ? 1.5 : (chosen ? 4 : 3),
     pattern: StrokePattern.dashed(segments: const [12, 8]),
     hitValue: item,
   );
@@ -845,8 +876,8 @@ class _Palette {
     color: guide
         ? Colors.transparent
         : fill.withValues(alpha: (empty ? 0.12 : 0.35) + (chosen ? 0.2 : 0)),
-    borderColor: guide ? _guide(line) : (chosen ? chosenLine : line),
-    borderStrokeWidth: chosen ? 4 : 2,
+    borderColor: guide ? guideLine : (chosen ? chosenLine : line),
+    borderStrokeWidth: guide ? 1.5 : (chosen ? 4 : 2),
     label: guide ? null : label,
     labelStyle: labelStyle,
     labelPlacementCalculator: const PolygonLabelPlacementCalculator.polylabel(),

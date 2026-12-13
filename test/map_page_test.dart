@@ -11,10 +11,13 @@ import 'package:property_management_app/data/boundary_fit.dart';
 import 'package:property_management_app/data/livestock_repository.dart';
 import 'package:property_management_app/data/tables.dart';
 import 'package:property_management_app/features/map/boundary_draft.dart';
+import 'package:property_management_app/features/map/boundary_editor.dart';
 import 'package:property_management_app/features/map/farm_map.dart';
 import 'package:property_management_app/features/map/map_panel.dart';
+import 'package:property_management_app/features/map/map_services.dart';
 import 'package:property_management_app/features/map/map_tiles.dart';
 import 'package:property_management_app/features/map/paths.dart';
+import 'package:property_management_app/features/map/place_search.dart';
 import 'package:property_management_app/features/properties/paths.dart';
 
 import 'support.dart';
@@ -549,6 +552,48 @@ void main() {
       );
     });
 
+    testPage('drawing is set apart: a banner, a frame, and no place search', (
+      tester,
+    ) async {
+      final router = await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 1300,
+        mapServices: MapServices(tiles: false, places: _NoPlaces()),
+      );
+      MapCamera camera() =>
+          MapCamera.of(tester.element(find.byType(PolygonLayer<MapItem>)));
+      expect(find.byType(DrawBanner), findsNothing);
+      expect(find.text('Find a place'), findsOneWidget);
+      final viewing = camera().center;
+
+      await tester.tap(find.text('Redraw boundary'));
+      await settle(tester);
+      expect(location(router), '/map?paddock=$northFlat&draw=1');
+      expect(find.text('Drawing North Flat'), findsOneWidget);
+      expect(find.text('Find a place'), findsNothing);
+      // The map is the same one, its camera where it was.
+      expect(camera().center, viewing);
+
+      // Every other shape is a thin grey guide, without its label.
+      final guides = tester
+          .widget<PolygonLayer<MapItem>>(find.byType(PolygonLayer<MapItem>))
+          .polygons;
+      expect(guides.map((p) => p.borderStrokeWidth).toSet(), {1.5});
+      expect(guides.every((p) => p.label == null), isTrue);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DrawBanner),
+          matching: find.text('Cancel'),
+        ),
+      );
+      await settle(tester);
+      expect(find.byType(DrawBanner), findsNothing);
+      expect(find.text('Find a place'), findsOneWidget);
+    });
+
     testPage("a corner put near the property's edge or corner goes onto it", (
       tester,
     ) async {
@@ -817,4 +862,15 @@ void main() {
       expect(location(router), '/map?paddock=$northFlat&draw=1');
     });
   });
+}
+
+class _NoPlaces implements PlaceSearch {
+  @override
+  Future<List<Place>> find(String query, {LatLngBounds? near}) async => [];
+
+  @override
+  String get credit => 'Nobody';
+
+  @override
+  Uri get creditLink => Uri.parse('https://example.com');
 }

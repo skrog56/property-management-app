@@ -330,16 +330,106 @@ class WidenDialog extends StatelessWidget {
   );
 }
 
+/// Across the top of the map while [draft] is drawn, in the colour that
+/// frames the map, so drawing can't be taken for browsing. It holds what
+/// ends drawing: Cancel, and Save with whatever stops it.
+class DrawBanner extends StatelessWidget {
+  const DrawBanner({
+    super.key,
+    required this.draft,
+    required this.name,
+    required this.onCancel,
+    required this.onSave,
+  });
+
+  final BoundaryDraft draft;
+
+  /// Whose boundary it is.
+  final String name;
+  final VoidCallback onCancel;
+
+  /// Null while saving.
+  final VoidCallback? onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return ListenableBuilder(
+      listenable: draft,
+      builder: (context, _) {
+        final blocker = draftBlocker(draft);
+        return Material(
+          color: colors.tertiary,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
+            child: Row(
+              children: [
+                Icon(Icons.draw_outlined, color: colors.onTertiary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Drawing $name',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colors.onTertiary,
+                        ),
+                      ),
+                      if (blocker != null)
+                        Text(
+                          blocker,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onTertiary.withValues(alpha: 0.85),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.onTertiary,
+                  ),
+                  onPressed: onCancel,
+                  child: const Text('Cancel'),
+                ),
+                const SizedBox(width: 4),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.onTertiary,
+                    foregroundColor: colors.tertiary,
+                    disabledBackgroundColor: colors.onTertiary.withValues(
+                      alpha: 0.24,
+                    ),
+                    disabledForegroundColor: colors.onTertiary.withValues(
+                      alpha: 0.7,
+                    ),
+                  ),
+                  onPressed: blocker == null ? onSave : null,
+                  child: const Text('Save'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// The tools for drawing [draft], with its area as it stands, beside the map
-/// or under it.
+/// or under it. Cancel and Save are on the [DrawBanner].
 class DrawPanel extends StatelessWidget {
   const DrawPanel({
     super.key,
     required this.draft,
     required this.name,
     required this.unit,
-    required this.onCancel,
-    required this.onSave,
     this.hectaresNow,
     this.within,
     this.held = const [],
@@ -359,10 +449,6 @@ class DrawPanel extends StatelessWidget {
   /// A paddock's area as it stands, which saving replaces. A property has
   /// none of its own.
   final double? hectaresNow;
-  final VoidCallback onCancel;
-
-  /// Null while saving.
-  final VoidCallback? onSave;
 
   @override
   Widget build(BuildContext context) {
@@ -374,102 +460,60 @@ class DrawPanel extends StatelessWidget {
     return ListenableBuilder(
       listenable: draft,
       builder: (context, _) {
-        final blocker = draftBlocker(draft);
         final area = unit.format(draft.hectares);
         final stray = strayNote(draft, within: within, held: held);
 
-        // Only what is above the buttons scrolls, so Save stays in reach in a
-        // short card under a phone's map.
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        return ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(16),
           children: [
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                children: [
-                  Text('Boundary of $name', style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Tap the map to add a corner after the chosen one. Drag a '
-                    'corner to move it, or the dot between two to add one.',
-                    style: muted,
-                  ),
-                  if (draft.corners.length >= 3) ...[
-                    const SizedBox(height: 12),
-                    Text(switch (hectaresNow) {
-                      final now?
-                          when blocker == null && unit.format(now) != area =>
-                        'Saving sets its area to $area '
-                            '(now ${unit.format(now)})',
-                      _ => 'Area $area',
-                    }, style: theme.textTheme.titleMedium),
-                  ],
-                  if (stray != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      stray,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 4,
-                    children: [
-                      TextButton.icon(
-                        onPressed: draft.canUndo ? draft.undo : null,
-                        icon: const Icon(Icons.undo),
-                        label: const Text('Undo'),
-                      ),
-                      TextButton.icon(
-                        onPressed: draft.selected == null
-                            ? null
-                            : draft.removeSelected,
-                        icon: const Icon(Icons.remove_circle_outline),
-                        label: const Text('Delete corner'),
-                      ),
-                      TextButton.icon(
-                        onPressed: draft.corners.isEmpty ? null : draft.clear,
-                        icon: const Icon(Icons.clear_all),
-                        label: const Text('Clear'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            Text('Boundary of $name', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+              'Tap the map to add a corner after the chosen one. Drag a '
+              'corner to move it, or the dot between two to add one.',
+              style: muted,
             ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (blocker != null) ...[
-                    Text(blocker, textAlign: TextAlign.end, style: muted),
-                    const SizedBox(height: 12),
-                  ],
-                  OverflowBar(
-                    alignment: MainAxisAlignment.end,
-                    overflowAlignment: OverflowBarAlignment.end,
-                    spacing: 8,
-                    overflowSpacing: 8,
-                    children: [
-                      TextButton(
-                        onPressed: onCancel,
-                        child: const Text('Cancel'),
-                      ),
-                      FilledButton(
-                        onPressed: blocker == null ? onSave : null,
-                        child: const Text('Save'),
-                      ),
-                    ],
-                  ),
-                ],
+            if (draft.corners.length >= 3) ...[
+              const SizedBox(height: 12),
+              Text(switch (hectaresNow) {
+                final now?
+                    when draft.fault == null && unit.format(now) != area =>
+                  'Saving sets its area to $area (now ${unit.format(now)})',
+                _ => 'Area $area',
+              }, style: theme.textTheme.titleMedium),
+            ],
+            if (stray != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                stray,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
               ),
+            ],
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 4,
+              children: [
+                TextButton.icon(
+                  onPressed: draft.canUndo ? draft.undo : null,
+                  icon: const Icon(Icons.undo),
+                  label: const Text('Undo'),
+                ),
+                TextButton.icon(
+                  onPressed: draft.selected == null
+                      ? null
+                      : draft.removeSelected,
+                  icon: const Icon(Icons.remove_circle_outline),
+                  label: const Text('Delete corner'),
+                ),
+                TextButton.icon(
+                  onPressed: draft.corners.isEmpty ? null : draft.clear,
+                  icon: const Icon(Icons.clear_all),
+                  label: const Text('Clear'),
+                ),
+              ],
             ),
           ],
         );
