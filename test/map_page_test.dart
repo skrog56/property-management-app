@@ -13,6 +13,7 @@ import 'package:property_management_app/data/boundary.dart';
 import 'package:property_management_app/data/boundary_fit.dart';
 import 'package:property_management_app/data/livestock_repository.dart';
 import 'package:property_management_app/data/tables.dart';
+import 'package:property_management_app/shell/trail_bar.dart';
 import 'package:property_management_app/features/map/boundary_draft.dart';
 import 'package:property_management_app/features/map/boundary_editor.dart';
 import 'package:property_management_app/features/map/colour_by.dart';
@@ -178,14 +179,8 @@ void main() {
       expect(find.text('Open paddock'), findsOneWidget);
       expect(find.textContaining('40 head'), findsWidgets);
       expect(find.text('Calves (Beef) · under 6 months'), findsOneWidget);
-      // The bar stays as it was: the map is one page, whatever it shows.
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('North Flat'),
-        ),
-        findsNothing,
-      );
+      // The map is one page, with no bar, whatever it shows.
+      expect(find.byType(TrailBar), findsNothing);
     });
   }
 
@@ -244,10 +239,6 @@ void main() {
 
     expect(chosenOn(tester), PaddockItem(northFlat));
     expect(location(router), '/map');
-    expect(
-      find.descendant(of: find.byType(AppBar), matching: find.text('Map')),
-      findsOneWidget,
-    );
 
     // Another link in, from another page, moves to what it names.
     router.go('/map?property=$property');
@@ -270,6 +261,36 @@ void main() {
     expect(chosenOn(tester), isNull);
     expect(find.byType(MapPage), findsOneWidget);
   });
+
+  for (final width in [360.0, 1300.0]) {
+    testPage('no bar at $width dp: its actions are on the map', (tester) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map',
+        width: width,
+        mapServices: MapServices(tiles: false, chooseFile: () async => null),
+      );
+
+      expect(find.byType(TrailBar), findsNothing);
+      expect(find.byTooltip('New paddock'), findsOneWidget);
+      expect(find.byTooltip('Import'), findsOneWidget);
+      // Below the status bar, not under it.
+      expect(
+        tester.getTopLeft(find.byType(FlutterMap)).dy,
+        greaterThanOrEqualTo(
+          tester.view.padding.top / tester.view.devicePixelRatio,
+        ),
+      );
+
+      // Put away while drawing.
+      await tester.tap(find.byTooltip('New paddock'));
+      await settle(tester);
+      expect(find.text('Drawing a new paddock'), findsOneWidget);
+      expect(find.byTooltip('New paddock'), findsNothing);
+      expect(find.byTooltip('Import'), findsNothing);
+    });
+  }
 
   testPage('a tap off every shape chooses nothing', (tester) async {
     final router = await pumpRouted(
@@ -821,7 +842,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Measure'));
       await drain(tester);
-      await tester.tap(find.widgetWithText(TextButton, 'New paddock'));
+      await tester.tap(find.byTooltip('New paddock'));
       await settle(tester);
 
       expect(find.byType(MeasurePanel), findsNothing);
@@ -1421,26 +1442,6 @@ void main() {
       expect((await yards()).boundary, isNull);
     });
 
-    testPage('a crumb asks too', (tester) async {
-      final router = await pumpRouted(
-        tester,
-        repository: repo,
-        location: '/map?paddock=$houseYards&draw=1',
-        width: 1300,
-      );
-      await tapMap(tester, -60, -60);
-
-      await tester.tap(
-        find.descendant(of: find.byType(AppBar), matching: find.text('Home')),
-      );
-      await settle(tester);
-      expect(find.text('Discard this boundary?'), findsOneWidget);
-      await tester.tap(find.text('Discard'));
-      await settle(tester);
-
-      expect(location(router), '/');
-    });
-
     testPage("a corner put near a neighbour's edge goes onto it", (
       tester,
     ) async {
@@ -1518,7 +1519,7 @@ void main() {
           width: 1300,
         );
 
-        await tester.tap(find.widgetWithText(TextButton, 'New paddock'));
+        await tester.tap(find.byTooltip('New paddock'));
         await settle(tester);
         expect(find.text('Drawing a new paddock'), findsOneWidget);
         expect(location(router), '/map');
@@ -1581,7 +1582,7 @@ void main() {
           width: 1300,
         );
 
-        await tester.tap(find.widgetWithText(TextButton, 'New paddock'));
+        await tester.tap(find.byTooltip('New paddock'));
         await settle(tester);
 
         expect(find.text('Drawing a new paddock'), findsOneWidget);
@@ -1599,7 +1600,7 @@ void main() {
           width: 1300,
         );
 
-        await tester.tap(find.widgetWithText(TextButton, 'New paddock'));
+        await tester.tap(find.byTooltip('New paddock'));
         await settle(tester);
         expect(find.text('Choose its property'), findsOneWidget);
 

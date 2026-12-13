@@ -168,7 +168,8 @@ the breakpoint model is the thing to extend.
 **Every page's bar is a `TrailBar`.** The router builds it for a flat
 destination from the destination's rail icon and label, and the Properties
 and Tags browsers extend the same trail with their tiers. Don't give a page a
-bare `AppBar` title, or its trail stops matching the rest.
+bare `AppBar` title, or its trail stops matching the rest. The map is the
+one page with no bar, for the room: its actions are among its controls.
 
 The same goes for drill-downs: how many tiers sit side by side is
 `WindowSizeClass.panes`, measured on the content area beside the rail, not the

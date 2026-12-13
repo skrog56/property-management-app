@@ -67,13 +67,14 @@ same commit — a deliberate act, never a side effect of another change.
     uses the same sheet.
   - On a wide window, with nothing chosen, the panel lists every property and
     paddock and says which aren't drawn yet.
-  - **The map is one page.** Choosing, drawing and measuring all happen on
-    it, and its bar stays *Home › Map* with nothing added for what is
-    chosen, so the map keeps its room. Choosing from the panel or the
-    search goes to it if it is drawn, or to its property for a paddock not
-    yet drawn. *Show on map* and *Draw on map* from another page open the
-    map at what they name. Back, on a phone, ends drawing or measuring, or
-    clears what is chosen, before it leaves the map.
+  - **The map is one page, with no bar.** Choosing, drawing and measuring
+    all happen on it, and *New paddock* and *Import* sit under its
+    controls, so the map has the whole height beside the rail or above
+    the bottom bar. Choosing from the panel or the search goes to it if it
+    is drawn, or to its property for a paddock not yet drawn. *Show on
+    map* and *Draw on map* from another page open the map at what they
+    name. Back, on a phone, ends drawing or measuring, or clears what is
+    chosen, before it leaves the map.
   - A property or paddock that is drawn has *Show on map* on its page.
   - **Imagery already seen shows without a connection**, however long ago it
     was seen, except in a browser. While the map can't reach its imagery, a
@@ -82,7 +83,7 @@ same commit — a deliberate act, never a side effect of another change.
 - **Drawing boundaries.** A property or paddock is drawn on the map,
   corner by corner, from *Draw boundary* or *Redraw boundary* beside its
   details, or *Draw on map* on its page while it has none.
-  - **New paddock** in the map's bar draws a paddock that doesn't exist yet,
+  - **New paddock** on the map draws a paddock that doesn't exist yet,
     in the property of whatever is chosen, the only property, or the one
     asked for. Its name is asked for on *Save*, and its area comes from
     what was drawn.
@@ -132,8 +133,8 @@ same commit — a deliberate act, never a side effect of another change.
   know it; nothing is asked before, nothing is stored, and nothing is
   followed while the app is closed. If location is off or refused, it says
   so.
-- **Import boundaries** from a GeoJSON, KML or KMZ file, by *Import* in the
-  map's bar. Each polygon in the file becomes a shape, under its name; a
+- **Import boundaries** from a GeoJSON, KML or KMZ file, by *Import* on the
+  map. Each polygon in the file becomes a shape, under its name; a
   multipolygon's parts become one each, and holes are dropped.
   - Each shape goes to the property's boundary, an existing paddock or a new
     paddock under its name, or is left out. A shape named like a paddock or

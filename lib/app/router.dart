@@ -74,7 +74,6 @@ List<HomeDestination> homeDestinations({
   MapServices? mapServices,
 }) {
   final propertiesTrail = _trailTo(_properties, propertiesPath);
-  final mapTrail = _trailTo(_map, mapPath);
   final tagsTrail = _trailTo(_tags, tagsPath);
 
   return [
@@ -122,7 +121,6 @@ List<HomeDestination> homeDestinations({
       route: GoRoute(
         path: mapPath,
         builder: (_, state) => MapPage(
-          trail: mapTrail,
           propertyId: state.uri.queryParameters['property'],
           paddockId: state.uri.queryParameters['paddock'],
           draw: mapDrawOf(state.uri.queryParameters['draw']),

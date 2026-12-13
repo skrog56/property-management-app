@@ -37,10 +37,23 @@ paddock. Everything it does should be done on the map.
   dropping the URL state would have made back leave the map from any
   choice, where before it stepped back through them.
 
+### Then, the bar went too
+
+The user asked for the actions on the map and the bar hidden. It is hidden
+at every width, not only on phones: with its actions gone it would hold
+*Home › Map*, which the rail or bottom bar already says. *New paddock* and
+*Import* are a second group under the map's controls, put away while
+drawing as before. The page sits in a `SafeArea`, so nothing is under the
+status bar. The wide shell's app-title header is the shell's, above every
+page, and stays.
+
+Losing the crumbs loses their `mayLeave` ask before discarding a drawing.
+Back still asks, and the rail and bottom bar never did.
+
 ### Open
 
-- The bar itself still takes a row. If the map needs that room too, its
-  actions could move onto the map and the bar go on narrow windows.
+- The rail and bottom bar leave a drawing without asking. Worth a guard
+  in the shell if that bites.
 
 ---
 

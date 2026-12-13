@@ -15,7 +15,6 @@ import '../../data/repository_scope.dart';
 import '../../shell/breakpoints.dart';
 import '../../shell/form_dialog.dart';
 import '../../shell/search_picker.dart';
-import '../../shell/trail_bar.dart';
 import '../properties/name_dialog.dart';
 import 'boundary_draft.dart';
 import 'boundary_editor.dart';
@@ -31,21 +30,17 @@ import 'paths.dart';
 import 'place_finder.dart';
 
 /// Every property and paddock drawn on the ground, each showing its head
-/// counts on hover and its details once chosen. What is chosen is in the URL,
-/// as `?property=` or `?paddock=`, and `&draw=1` while its boundary is drawn
-/// or `&draw=new` while a new paddock is drawn in the chosen property.
+/// counts on hover and its details once chosen, on one page with no bar. A
+/// link in names what to choose with `?property=` or `?paddock=`, and
+/// `&draw=1` to draw its boundary or `&draw=new` a new paddock in it.
 class MapPage extends StatefulWidget {
   const MapPage({
     super.key,
-    required this.trail,
     this.propertyId,
     this.paddockId,
     this.draw,
     required this.services,
   });
-
-  /// The steps to the map, which the chosen property and paddock extend.
-  final List<Crumb> trail;
 
   final String? propertyId;
   final String? paddockId;
@@ -682,39 +677,25 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         final map = overview == null ? null : _latest;
         if (map != null) _startDraft(map);
 
+        // No bar: the rail or bottom bar says where this is, and the map
+        // has the room.
         final page = Scaffold(
-          appBar: TrailBar(
-            widget.trail,
-            actions: [
-              if (!_drawing && map != null && map.properties.isNotEmpty)
-                BarAction(
-                  icon: Icons.add,
-                  label: 'New paddock',
-                  onPressed: (context) => _newPaddock(context, map),
-                ),
-              if (widget.services.chooseFile case final chooseFile?
-                  when !_drawing && map != null && map.properties.isNotEmpty)
-                BarAction(
-                  icon: Icons.upload_file_outlined,
-                  label: 'Import',
-                  onPressed: (context) => _import(context, map, chooseFile),
-                ),
-            ],
-            mayLeave: _mayStopDrawing,
-          ),
           body: map == null
               ? const Center(child: CircularProgressIndicator())
-              : ListenableBuilder(
-                  listenable: settings,
-                  builder: (context, _) => LayoutBuilder(
-                    builder: (context, constraints) => _layout(
-                      map,
-                      MapBase.of(settings),
-                      wide:
-                          WindowSizeClass.fromWidth(
-                            constraints.maxWidth,
-                          ).panes >
-                          1,
+              : SafeArea(
+                  bottom: false,
+                  child: ListenableBuilder(
+                    listenable: settings,
+                    builder: (context, _) => LayoutBuilder(
+                      builder: (context, constraints) => _layout(
+                        map,
+                        MapBase.of(settings),
+                        wide:
+                            WindowSizeClass.fromWidth(
+                              constraints.maxWidth,
+                            ).panes >
+                            1,
+                      ),
                     ),
                   ),
                 ),
@@ -900,6 +881,21 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                     () => _measure == null ? _startMeasure(map) : _endMeasure(),
                   ),
             measuring: _measure != null,
+            actions: [
+              if (!_drawing && map.properties.isNotEmpty) ...[
+                IconButton(
+                  tooltip: 'New paddock',
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                  onPressed: () => _newPaddock(context, map),
+                ),
+                if (widget.services.chooseFile case final chooseFile?)
+                  IconButton(
+                    tooltip: 'Import',
+                    icon: const Icon(Icons.upload_file_outlined),
+                    onPressed: () => _import(context, map, chooseFile),
+                  ),
+              ],
+            ],
           ),
         ),
         ValueListenableBuilder(
@@ -1586,6 +1582,7 @@ class _MapControls extends StatelessWidget {
     required this.located,
     required this.onMeasure,
     required this.measuring,
+    required this.actions,
   });
 
   final Widget layers;
@@ -1601,16 +1598,23 @@ class _MapControls extends StatelessWidget {
   final VoidCallback? onMeasure;
   final bool measuring;
 
+  /// What adds to the farm, apart from what moves the view.
+  final List<Widget> actions;
+
   @override
   Widget build(BuildContext context) {
-    return Material(
+    Widget group(List<Widget> buttons) => Material(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 2,
       color: Theme.of(context).colorScheme.surfaceContainer,
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      child: Column(mainAxisSize: MainAxisSize.min, children: buttons),
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        group([
           IconButton(
             tooltip: 'Zoom in',
             icon: const Icon(Icons.add),
@@ -1641,8 +1645,9 @@ class _MapControls extends StatelessWidget {
             icon: const Icon(Icons.straighten),
             onPressed: onMeasure,
           ),
-        ],
-      ),
+        ]),
+        if (actions.isNotEmpty) ...[const SizedBox(height: 12), group(actions)],
+      ],
     );
   }
 }
