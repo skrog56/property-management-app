@@ -108,8 +108,9 @@ same commit — a deliberate act, never a side effect of another change.
     for. Its name is asked for on *Save*, and its area comes from what was
     drawn.
   - **New property** draws a property that doesn't exist yet, snapping to
-    the properties around it. Its name and PIC are asked for on *Save*, and
-    nothing is made if drawing is cancelled.
+    the properties around it. Where it overlaps one, the overlap shows red,
+    and *Save* offers to trim it back to that property's edge. Its name and
+    PIC are asked for after, and nothing is made if drawing is cancelled.
   - **Drawing looks unlike browsing.** While a boundary is drawn, a banner
     across the top of the map names it and holds *Cancel* and *Save*, with
     what stops saving beneath its name, and the map is framed in the same

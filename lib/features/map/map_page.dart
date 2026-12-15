@@ -371,7 +371,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     _draft = switch ((_drawn, _chosen)) {
       (MapDraw.newProperty, null) => BoundaryDraft(
         const [],
-        nearby: [for (final other in map.properties) ?other.shape],
+        neighbours: [for (final other in map.properties) ?other.shape],
       ),
       (MapDraw.newPaddock, PropertyItem(:final id)) => switch (map.property(
         id,
@@ -451,6 +451,16 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     final Future<void> Function() write;
     switch ((_drawn, _chosen)) {
       case (MapDraw.newProperty, null):
+        final trimmed = await _trimOff(
+          drawn,
+          name: 'the new property',
+          kind: 'Properties',
+          neighbours: [
+            for (final other in map.properties)
+              if (other.shape case final shape?) (other.name, shape),
+          ],
+        );
+        if (trimmed == null || !mounted) return;
         final name = await promptForName(
           context,
           title: 'Name the new property',
@@ -462,7 +472,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         final created = await repository.createProperty(
           name.value,
           pic: name.pic,
-          boundary: drawn,
+          boundary: trimmed,
         );
         if (!mounted) return;
         // It is already in view, where it was drawn.
@@ -558,28 +568,13 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     required String name,
     required List<MappedPaddock> neighbours,
   }) async {
-    var boundary = drawn;
-    final over = [
-      for (final neighbour in neighbours)
-        if (boundary.partsInside(neighbour.shape!).isNotEmpty) neighbour,
-    ];
-    if (over.isNotEmpty) {
-      final names = listed([for (final n in over) n.name]);
-      final trimmed = boundary.trimmedBy([for (final n in over) n.shape!]);
-      final trim = await showFormDialog<bool>(
-        context,
-        builder: (_) => WidenDialog(
-          title: 'Part of $name overlaps $names',
-          message:
-              'Paddocks don’t overlap. Trim it back to the edge of $names, '
-              'or keep drawing.',
-          widenLabel: 'Trim to fit',
-          cannot: trimmed == null ? 'Trimming would leave it in pieces' : null,
-        ),
-      );
-      if (trim != true || trimmed == null || !mounted) return null;
-      boundary = trimmed;
-    }
+    final boundary = await _trimOff(
+      drawn,
+      name: name,
+      kind: 'Paddocks',
+      neighbours: [for (final n in neighbours) (n.name, n.shape!)],
+    );
+    if (boundary == null || !mounted) return null;
 
     final shape = property.shape;
     if (shape == null || boundary.liesWithin(shape)) {
@@ -602,6 +597,36 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     );
     if (widen != true || widened == null) return null;
     return (boundary: boundary, widened: widened);
+  }
+
+  /// [drawn] clear of the [neighbours] it overlaps, trimmed back to their
+  /// edges if asked, or as it is if it overlaps none. Null to keep drawing.
+  /// [kind] is what doesn't overlap, as "Paddocks".
+  Future<Boundary?> _trimOff(
+    Boundary drawn, {
+    required String name,
+    required String kind,
+    required List<(String name, Boundary shape)> neighbours,
+  }) async {
+    final over = [
+      for (final neighbour in neighbours)
+        if (drawn.partsInside(neighbour.$2).isNotEmpty) neighbour,
+    ];
+    if (over.isEmpty) return drawn;
+    final names = listed([for (final (name, _) in over) name]);
+    final trimmed = drawn.trimmedBy([for (final (_, shape) in over) shape]);
+    final trim = await showFormDialog<bool>(
+      context,
+      builder: (_) => WidenDialog(
+        title: 'Part of $name overlaps $names',
+        message:
+            '$kind don’t overlap. Trim it back to the edge of $names, '
+            'or keep drawing.',
+        widenLabel: 'Trim to fit',
+        cannot: trimmed == null ? 'Trimming would leave it in pieces' : null,
+      ),
+    );
+    return trim == true ? trimmed : null;
   }
 
   /// Every property and paddock, for the search to find as it is typed.
@@ -1082,14 +1107,19 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         hectaresNow: paddock?.row.hectares,
         within: fresh ? property?.name : paddock?.property.name,
         held: fresh ? const [] : [for (final k in _held(property)) k.name],
-        neighbours: [
-          for (final k in switch (paddock) {
-            final paddock? => _besides(paddock),
-            null when fresh => _held(property),
-            null => const <MappedPaddock>[],
-          })
-            k.name,
-        ],
+        neighbours: newProperty
+            ? [
+                for (final other in map.properties)
+                  if (other.shape != null) other.name,
+              ]
+            : [
+                for (final k in switch (paddock) {
+                  final paddock? => _besides(paddock),
+                  null when fresh => _held(property),
+                  null => const <MappedPaddock>[],
+                })
+                  k.name,
+              ],
       );
     } else {
       details = MapDetails(

@@ -367,6 +367,8 @@ checks them until they are redrawn.
 redrawn, checks it with `partsInside` against the property's other drawn
 paddocks and offers `trimmedBy`, cut back to their edges, before the
 property check, with the same 5 cm. Importing doesn't check this yet.
+A new property is checked and trimmed the same way against the other
+properties; redrawing a property isn't, yet.
 
 **Tags turned off hide only the ways in**: the Tags destination, Home's tile,
 an intake's tag field and a mob's *Add tags*. Anything that shows tags already

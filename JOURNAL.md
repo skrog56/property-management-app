@@ -7,6 +7,20 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — A new property is trimmed off the properties it overlaps
+
+This settles the question left open when new properties arrived: the user
+asked for a new property that overlaps its neighbours to be offered a
+trim, as a paddock is. The other properties are now the draft's
+`neighbours` rather than `nearby`, so an overlap shows red while drawing
+and the panel names it, and Save offers *Trim to fit* before the name is
+asked for. *Keep drawing* goes back with nothing saved.
+
+The paddock's trim moved into `_trimOff`, shared by both, which takes the
+neighbours as (name, shape) pairs and says which kind don't overlap.
+Redrawing a property still isn't checked against its neighbours, and
+nor is importing; both are left until asked for.
+
 ## 2026-12-15 — A new paddock's property was missing while it was drawn
 
 The user found that drawing a new paddock didn't show the property it goes

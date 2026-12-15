@@ -2421,6 +2421,78 @@ void main() {
         expect(location(router), '/map');
       });
 
+      /// A triangle over Riverbend Downs's east edge.
+      const astride = [
+        LatLng(_south + 0.004, _west + 0.016),
+        LatLng(_south + 0.004, _west + 0.0225),
+        LatLng(_south + 0.010, _west + 0.021),
+      ];
+
+      testPage('over a neighbour, is trimmed back to its edge if asked', (
+        tester,
+      ) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map',
+          width: 1300,
+        );
+
+        await add(tester, 'New property');
+        for (final corner in astride) {
+          await tapAt(tester, corner);
+        }
+        expect(find.text('It overlaps Riverbend Downs'), findsOneWidget);
+
+        await tester.tap(find.text('Save'));
+        await settle(tester);
+        expect(
+          find.text('Part of the new property overlaps Riverbend Downs'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Trim to fit'));
+        await settle(tester);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Name'),
+          'Glenmore',
+        );
+        await tester.tap(find.text('Create'));
+        await settle(tester);
+
+        final [riverbend, glenmore] = [
+          for (final name in ['Riverbend Downs', 'Glenmore'])
+            Boundary.parse(
+              (await repo.properties())
+                  .singleWhere((p) => p.name == name)
+                  .boundary,
+            )!,
+        ];
+        expect(glenmore.partsInside(riverbend), isEmpty);
+        expect(glenmore.hectares, greaterThan(0));
+      });
+
+      testPage('over a neighbour, untrimmed, keeps drawing', (tester) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map',
+          width: 1300,
+        );
+
+        await add(tester, 'New property');
+        for (final corner in astride) {
+          await tapAt(tester, corner);
+        }
+        await tester.tap(find.text('Save'));
+        await settle(tester);
+        await tester.tap(find.text('Keep drawing'));
+        await settle(tester);
+
+        expect(find.text('Name the new property'), findsNothing);
+        expect(find.text('Drawing a new property'), findsOneWidget);
+        expect(await repo.properties(), hasLength(1));
+      });
+
       testPage('cancelled, leaves nothing behind', (tester) async {
         await pumpRouted(
           tester,

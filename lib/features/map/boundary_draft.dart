@@ -49,8 +49,8 @@ class BoundaryDraft extends ChangeNotifier {
   /// Its paddocks' boundaries, which a property being drawn must take in.
   final List<Boundary> holds;
 
-  /// The other paddocks of a paddock's property, which it shares fences
-  /// with and must not overlap.
+  /// What it shares fences with and must not overlap: the other paddocks
+  /// of a paddock's property, or the other properties of a new property.
   final List<Boundary> neighbours;
 
   /// Anything else drawn, which it only snaps to.
