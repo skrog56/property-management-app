@@ -11,6 +11,7 @@ import '../../data/tables.dart';
 import '../../shell/action_button.dart';
 import '../../shell/breakpoints.dart';
 import '../../shell/card_grid.dart';
+import '../../shell/figure.dart';
 import '../../shell/tier_route.dart';
 import '../activity/activity_page.dart';
 import '../activity/paths.dart';
@@ -863,15 +864,6 @@ class _Quiet extends StatelessWidget {
       ),
     );
   }
-}
-
-/// [n] with its thousands grouped, as 12,480.
-String figure(int n) {
-  final grouped = n.abs().toString().replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => ',',
-  );
-  return n < 0 ? '-$grouped' : grouped;
 }
 
 /// [n] and the noun for that many of it.

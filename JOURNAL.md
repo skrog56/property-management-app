@@ -17,6 +17,12 @@ paddock's) drops commas before reading it, or a figure copied from the
 screen would be silently left out. The export still writes plain numbers,
 for a spreadsheet to read.
 
+The map's legend, coloured by head, printed its steps as `1001 to 2000`
+too. It now uses Home's `figure`, which moved to `lib/shell/figure.dart`:
+Home imports the map, so the map borrowing from Home would have made the
+two import each other. The head counts in the map's panel, labels and
+place finder are still ungrouped.
+
 Still open from the keyboard review: choosing a shape on the map by Tab,
 the hover card, the narrow sheet's grabber and the OpenStreetMap credit
 link.

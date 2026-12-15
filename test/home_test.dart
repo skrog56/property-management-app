@@ -9,6 +9,7 @@ import 'package:property_management_app/data/tables.dart';
 import 'package:property_management_app/data/tag_numbers.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:property_management_app/features/home/home_page.dart';
+import 'package:property_management_app/shell/figure.dart';
 import 'package:property_management_app/features/map/map_preview.dart';
 
 import 'support.dart';

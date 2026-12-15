@@ -79,7 +79,8 @@ lib/
                its icon, or on a phone the page alone, and its BarActions,
                labelled, or on a phone icons alone, and mayLeave, asked
                before its crumbs or back arrow leave unsaved work; KeptTab, a tab that
-               keeps its state while another is shown; FullScreen, which a
+               keeps its state while another is shown; figure, a count
+               with its thousands grouped; FullScreen, which a
                page offers and the shell honours while it is shown, putting
                the navigation away and, through a conditional import
                (`full_screen/system.dart`), the browser's or phone's bars

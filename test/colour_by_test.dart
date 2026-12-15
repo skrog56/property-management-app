@@ -149,6 +149,22 @@ void main() {
       expect([for (final e in s.legend) e.label], ['1', '2', '3', 'Empty']);
     });
 
+    test('a large mob groups its thousands', () async {
+      await intake(yards, 4000);
+      final s = shade(ColourBy.head, await farm());
+
+      expect(
+        [for (final e in s.legend) e.label],
+        [
+          '1 to 1,000',
+          '1,001 to 2,000',
+          '2,001 to 3,000',
+          '3,001 to 4,000',
+          'Empty',
+        ],
+      );
+    });
+
     test('head per hectare, or per acre in acres', () async {
       await intake(yards, 10);
       await intake(flat, 50);

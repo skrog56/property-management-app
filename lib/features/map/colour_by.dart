@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/app_settings.dart';
 import '../../data/tables.dart';
+import '../../shell/figure.dart';
 import '../templates/species.dart';
 import 'farm_map.dart';
 
@@ -162,7 +163,7 @@ class Shading {
         : (largest / step).ceil().clamp(1, ramp.length);
 
     String number(double n) => whole
-        ? n.round().toString()
+        ? figure(n.round())
         : n.toStringAsFixed(n < 1 ? 2 : 1).replaceFirst(RegExp(r'\.?0+$'), '');
 
     return Shading._(
