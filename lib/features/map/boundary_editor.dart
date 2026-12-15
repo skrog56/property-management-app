@@ -898,12 +898,12 @@ class MeasurePanel extends StatelessWidget {
     final theme = Theme.of(context);
     final corners = draft.corners;
     final reading = switch ((area, corners.length)) {
-      (_, 0) when keyboard => 'Press Space to measure from the crosshair',
+      (_, 0) when keyboard => 'Press Space to measure',
       (_, 0) => 'Tap the map to measure',
-      (false, 1) when keyboard => 'Move the map, and press Space again',
+      (false, 1) when keyboard => 'Move, then press Space',
       (false, 1) => 'Tap another point',
       (false, _) => formatLength(Boundary.lengthOf(corners)),
-      (true, < 3) when keyboard => 'Add at least three points with Space',
+      (true, < 3) when keyboard => 'Press Space at three points',
       (true, < 3) => 'Tap at least three points',
       (true, _) when draft.fault == RingFault.edgesCross =>
         'Two of its edges cross',

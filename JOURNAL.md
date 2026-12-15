@@ -31,9 +31,15 @@ couldn't be tried by hand; the widget tests still cover them. A build with a
 which screenshots couldn't, since Material's focus highlight on the map's icon
 buttons is faint.
 
-Still open: Measure's keyboard hint, *Press Space to measure from the
-crosshair*, widens its card, and at 420 px it only just clears the controls.
-Areas print without grouping (`369900.3 ha`). And the items left from the
+Measure's keyboard hints were twice the length of the mouse's: *Press Space
+to measure from the crosshair* needed 315 px where a 320 dp phone leaves 216,
+so the card wrapped and changed height with each reading. They are now as
+short as the mouse's (*Press Space to measure*, *Move, then press Space*,
+*Press Space at three points*), and a test with the bundled Roboto checks
+every reading fits on one line at 320 dp. The crosshair they no longer name is
+right there on the map.
+
+Still open: areas print without grouping (`369900.3 ha`). And the items left from the
 review: choosing a shape on the map by Tab, the hover card, the narrow sheet's
 grabber and the OpenStreetMap credit link.
 

@@ -2163,15 +2163,9 @@ void main() {
         expect(find.text('Tap the map to measure'), findsOneWidget);
 
         await press(tester, LogicalKeyboardKey.arrowDown);
-        expect(
-          find.text('Press Space to measure from the crosshair'),
-          findsOneWidget,
-        );
+        expect(find.text('Press Space to measure'), findsOneWidget);
         await press(tester, LogicalKeyboardKey.space);
-        expect(
-          find.text('Move the map, and press Space again'),
-          findsOneWidget,
-        );
+        expect(find.text('Move, then press Space'), findsOneWidget);
         await press(tester, LogicalKeyboardKey.arrowRight);
         await press(tester, LogicalKeyboardKey.space);
         expect(
