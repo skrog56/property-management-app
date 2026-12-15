@@ -54,12 +54,14 @@ void main() {
   late String property;
   late String northFlat;
   late String houseYards;
+  late String creek;
 
   // The property is two hundredths of a degree square. North Flat covers its
   // north half and Creek the south-west quarter, which leaves its south-east
   // quarter showing only the property.
   final northFlatMiddle = _middle(0.01, 0, 0.01, 0.02);
   final propertyOnly = _middle(0, 0.01, 0.01, 0.01);
+  final creekMiddle = _middle(0, 0, 0.01, 0.01);
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
@@ -73,7 +75,7 @@ void main() {
       'North Flat',
       boundary: _rectangle(0.01, 0, 0.01, 0.02),
     );
-    await repo.createPaddock(
+    creek = await repo.createPaddock(
       property,
       'Creek',
       boundary: _rectangle(0, 0, 0.01, 0.01),
@@ -160,7 +162,9 @@ void main() {
   });
 
   for (final width in [360.0, 800.0, 1300.0]) {
-    testPage('a tap on a paddock chooses it at $width dp', (tester) async {
+    testPage('a second tap on a paddock chooses it at $width dp', (
+      tester,
+    ) async {
       final router = await pumpRouted(
         tester,
         repository: repo,
@@ -168,6 +172,10 @@ void main() {
         width: width,
       );
 
+      // The first is its property's.
+      await tester.tapAt(onScreen(tester, northFlatMiddle));
+      await settle(tester);
+      expect(chosenOn(tester), PropertyItem(property));
       await tester.tapAt(onScreen(tester, northFlatMiddle));
       await settle(tester);
       if (width < 600) {
@@ -205,7 +213,7 @@ void main() {
   });
 
   for (final width in [360.0, 1300.0]) {
-    testPage('a second tap reaches the property beneath at $width dp', (
+    testPage('taps go from the property down to a paddock at $width dp', (
       tester,
     ) async {
       await pumpRouted(
@@ -215,19 +223,24 @@ void main() {
         width: width,
       );
 
-      await tester.tapAt(onScreen(tester, northFlatMiddle));
-      await settle(tester);
-      expect(chosenOn(tester), PaddockItem(northFlat));
-
       // Its paddocks may cover it edge to edge, leaving nowhere else.
       await tester.tapAt(onScreen(tester, northFlatMiddle));
       await settle(tester);
       expect(chosenOn(tester), PropertyItem(property));
 
-      // And from the bottom, back to the top.
       await tester.tapAt(onScreen(tester, northFlatMiddle));
       await settle(tester);
       expect(chosenOn(tester), PaddockItem(northFlat));
+
+      // Among paddocks, a tap on another takes it straight away.
+      await tester.tapAt(onScreen(tester, creekMiddle));
+      await settle(tester);
+      expect(chosenOn(tester), PaddockItem(creek));
+
+      // And from the top, back to the property.
+      await tester.tapAt(onScreen(tester, creekMiddle));
+      await settle(tester);
+      expect(chosenOn(tester), PropertyItem(property));
     });
   }
 
@@ -241,21 +254,21 @@ void main() {
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(onScreen(tester, northFlatMiddle));
     await tester.pump();
-    // Nothing chosen yet: a click takes the paddock, so nothing to say.
-    expect(find.textContaining('Click again'), findsNothing);
-
-    await mouse.down(onScreen(tester, northFlatMiddle));
-    await mouse.up();
-    await settle(tester);
-    expect(chosenOn(tester), PaddockItem(northFlat));
-    expect(find.text('Click again for Riverbend Downs'), findsOneWidget);
+    // The card is the paddock's, but a click takes its property first.
+    expect(find.text('Click for Riverbend Downs'), findsOneWidget);
 
     await mouse.down(onScreen(tester, northFlatMiddle));
     await mouse.up();
     await settle(tester);
     expect(chosenOn(tester), PropertyItem(property));
-    // Back to the paddock is the card's own name, so it says nothing.
-    expect(find.textContaining('Click again'), findsNothing);
+    // Now a click takes the card's own paddock, so it says nothing.
+    expect(find.textContaining('Click for'), findsNothing);
+
+    await mouse.down(onScreen(tester, northFlatMiddle));
+    await mouse.up();
+    await settle(tester);
+    expect(chosenOn(tester), PaddockItem(northFlat));
+    expect(find.text('Click for Riverbend Downs'), findsOneWidget);
   });
 
   testPage('what is chosen is outlined in its own colour, over the rest', (
@@ -310,7 +323,7 @@ void main() {
     await pumpRouted(tester, repository: repo, location: '/map', width: 360);
     await tester.tapAt(onScreen(tester, northFlatMiddle));
     await settle(tester);
-    expect(chosenOn(tester), PaddockItem(northFlat));
+    expect(chosenOn(tester), PropertyItem(property));
 
     await tester.binding.handlePopRoute();
     await settle(tester);
@@ -1004,7 +1017,7 @@ void main() {
           expect(panel, findsNothing);
           await tester.tapAt(onScreen(tester, a));
           await settle(tester);
-          expect(chosenOn(tester), PaddockItem(northFlat));
+          expect(chosenOn(tester), PropertyItem(property));
           expect(location(router), '/map');
         },
       );

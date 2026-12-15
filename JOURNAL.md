@@ -15,17 +15,24 @@ drawn over it. Its label above the north edge and the paddock's details both
 led to it already, but neither is where a hand goes, and the label is gone
 once zoomed in past the property's edge.
 
-A tap on what is chosen now takes the one beneath it, from flutter_map's hit
-list (top first), and from the bottom wraps to the top again. That is the
-usual GIS "click again to go down the stack", and it costs nothing where
-shapes don't overlap: a chosen paddock tapped again with nothing under it
-stays chosen, as before. A tap on a paddock inside a chosen property still
-takes the paddock, because the wrap from the bottom is the top.
+The first fix took the top shape first and the one beneath on a second tap,
+the usual GIS "click again to go down the stack". The user corrected the
+order: the property first, then the paddock. That reads as drilling in, from
+the whole to the part, which is how they think of the farm.
 
-With a mouse, the hover card over what is chosen ends "Click again for
-Riverbend Downs". The card is refreshed on the click itself, since the
-pointer hasn't moved and would otherwise leave the old hint up. Touch has no
-hint; a second tap is what anyone tries, and the details still link up.
+So `_tapping` walks flutter_map's hit list bottom up. With the chosen shape
+among the hits, a tap takes the one above it, wrapping from the paddock back
+to the property. Otherwise it keeps to the depth already chosen: with a
+paddock chosen, a tap on another paddock takes it at once, rather than
+climbing back to the property and costing a second tap for every move
+between paddocks. With nothing or a property chosen, it takes the property.
+A paddock drawn where no property shape lies under it is taken on the first
+tap, there being nothing else.
+
+With a mouse, the hover card still shows the paddock under the pointer, and
+ends "Click for Riverbend Downs" whenever a click chooses something other
+than the card's own shape. The card is refreshed on the click itself, since
+the pointer hasn't moved and would otherwise leave the old hint up.
 
 Considered and not done: a tap on a shape's edge choosing the property, or
 long press for a list of what lies beneath. Both are harder to find than

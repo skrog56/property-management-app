@@ -471,14 +471,15 @@ class HoverCard extends StatelessWidget {
     super.key,
     required this.map,
     required this.item,
-    this.beneath,
+    this.click,
   });
 
   final FarmMap map;
   final MapItem item;
 
-  /// What a click here chooses instead of [item], which is chosen already.
-  final MapItem? beneath;
+  /// What a click here chooses, where that isn't [item]: the property
+  /// beneath it, first, or once that is chosen, the paddock again.
+  final MapItem? click;
 
   static const _mobsShown = 3;
 
@@ -551,7 +552,7 @@ class HoverCard extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-            if (switch (beneath) {
+            if (switch (click) {
                   PropertyItem(:final id) => map.property(id)?.name,
                   PaddockItem(:final id) => map.paddock(id)?.name,
                   null => null,
@@ -559,7 +560,7 @@ class HoverCard extends StatelessWidget {
                 case final name?) ...[
               const Divider(height: 16),
               Text(
-                'Click again for $name',
+                'Click for $name',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

@@ -277,12 +277,16 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     _ => null,
   };
 
-  /// What a tap on [hits], top first, chooses: the top one, or, where the
-  /// chosen one is among them, the one beneath it, and from the bottom the
-  /// top again. That reaches a property its paddocks cover edge to edge.
+  /// What a tap on [hits], top first, chooses. From the bottom up: the
+  /// property, then the paddock in it, then the property again. A tap
+  /// elsewhere keeps to the depth already chosen, so with a paddock chosen,
+  /// a tap on another takes that paddock.
   MapItem? _tapping(List<MapItem> hits) {
-    final i = _chosen == null ? -1 : hits.indexOf(_chosen!);
-    return i < 0 ? hits.firstOrNull : hits[(i + 1) % hits.length];
+    if (hits.isEmpty) return null;
+    final up = hits.reversed.toList();
+    final i = _chosen == null ? -1 : up.indexOf(_chosen!);
+    if (i >= 0) return up[(i + 1) % up.length];
+    return up[math.min(_chosen is PaddockItem ? 1 : 0, up.length - 1)];
   }
 
   /// Chooses [item] from outside the map, so the camera goes to it.
@@ -957,7 +961,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                   child: HoverCard(
                     map: map,
                     item: hovered.item,
-                    beneath: hovered.next == hovered.item ? null : hovered.next,
+                    click: hovered.next == hovered.item ? null : hovered.next,
                   ),
                 ),
         ),

@@ -63,9 +63,11 @@ same commit — a deliberate act, never a side effect of another change.
   - A tap chooses a property or paddock, outlined in amber, a colour nothing
     else on the map uses, and shows its details: beside the map on a wide
     window. They include a link to its page and *Remove boundary*. A tap
-    off every shape clears the choice. A second tap on what is chosen
-    reaches what lies beneath it, so a property its paddocks cover edge to
-    edge is still a tap away; pointing at it with a mouse says so.
+    off every shape clears the choice. A tap inside a property chooses the
+    property first and the paddock under it second, so a property its
+    paddocks cover edge to edge is still a tap away; once a paddock is
+    chosen, a tap on another takes that paddock straight away. With a
+    mouse, the card says when a click chooses something else.
   - **On a narrow window the details are a sheet over the map**, which
     starts tall enough to act on, drags down to its name, property and
     head, or up to the map's whole height, and steps up with a tap on its
