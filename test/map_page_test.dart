@@ -1823,11 +1823,18 @@ void main() {
       // The map is the same one, its camera where it was.
       expect(camera().center, viewing);
 
-      // Every other shape is a thin grey guide, without its label.
+      // Every other shape is a thin grey guide, without its label, but for
+      // the property it lies within.
       final guides = tester
           .widget<PolygonLayer<MapItem>>(find.byType(PolygonLayer<MapItem>))
           .polygons;
-      expect(guides.map((p) => p.borderStrokeWidth).toSet(), {1.5});
+      expect(
+        {
+          for (final p in guides)
+            if (p.hitValue != PropertyItem(property)) p.borderStrokeWidth,
+        },
+        {1.5},
+      );
       expect(guides.every((p) => p.label == null), isTrue);
 
       await tester.tap(
@@ -2231,6 +2238,76 @@ void main() {
 
         expect(find.text('Drawing a new paddock'), findsOneWidget);
         expect(location(router), '/map');
+      });
+    });
+
+    group('The property a paddock lies within', () {
+      /// Each property's outline while drawing, by name, as its width.
+      Future<Map<String, double?>> outlines(WidgetTester tester) async {
+        final polygons = tester
+            .widget<PolygonLayer<MapItem>>(find.byType(PolygonLayer<MapItem>))
+            .polygons;
+        return {
+          for (final p in await repo.properties())
+            p.name: polygons
+                .where((polygon) => polygon.hitValue == PropertyItem(p.id))
+                .singleOrNull
+                ?.borderStrokeWidth,
+        };
+      }
+
+      setUp(() async {
+        final glenmore = await repo.createProperty('Glenmore');
+        await repo.setPropertyBoundary(
+          glenmore,
+          _rectangle(0, 0.03, 0.02, 0.02),
+        );
+      });
+
+      for (final width in [360.0, 1300.0]) {
+        testPage('stands out while a new one is drawn at $width dp', (
+          tester,
+        ) async {
+          await pumpRouted(
+            tester,
+            repository: repo,
+            location: '/map?property=$property&draw=new',
+            width: width,
+          );
+          expect(find.text('Drawing a new paddock'), findsOneWidget);
+
+          expect(await outlines(tester), {
+            'Riverbend Downs': 3,
+            'Glenmore': 1.5,
+          });
+        });
+      }
+
+      testPage('stands out while one of its paddocks is redrawn', (
+        tester,
+      ) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?paddock=$northFlat&draw=1',
+          width: 1300,
+        );
+
+        expect(await outlines(tester), {'Riverbend Downs': 3, 'Glenmore': 1.5});
+      });
+
+      testPage('is out of the way while it is redrawn itself', (tester) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?property=$property&draw=1',
+          width: 1300,
+        );
+
+        expect(await outlines(tester), {
+          'Riverbend Downs': null,
+          'Glenmore': 1.5,
+        });
       });
     });
 

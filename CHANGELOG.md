@@ -114,7 +114,9 @@ same commit — a deliberate act, never a side effect of another change.
     across the top of the map names it and holds *Cancel* and *Save*, with
     what stops saving beneath its name, and the map is framed in the same
     colour. Every other shape becomes a thin grey guide without its label,
-    and *Find a place* is put away until drawing ends.
+    and *Find a place* is put away until drawing ends. The property a
+    paddock must lie within stands out from the guides, bolder, in white
+    over imagery and black over streets.
   - A tap on the map adds a corner after the chosen one. A corner is chosen
     by a tap and moved by a drag, and a dot between two corners drags out a
     new one. *Undo*, *Delete corner* and *Clear* sit beside the area so far.

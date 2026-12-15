@@ -1227,16 +1227,28 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       now: DateTime.now(),
     );
 
+    // The property a paddock being drawn must lie within, which stays in
+    // sight to draw up to, though it is what is chosen for a new paddock.
+    final bound = switch ((_drawn, chosen)) {
+      (MapDraw.newPaddock, PropertyItem(:final id)) => id,
+      (MapDraw.boundary, PaddockItem(:final id)) =>
+        map.paddock(id)?.property.id,
+      _ => null,
+    };
+
     // Rebuilt as the camera moves, for the labels that fit at its zoom.
     List<Polygon<MapItem>> shapes(MapCamera camera) => [
       for (final property in map.properties)
         if (property.shape case final shape?
-            when draft == null || property.item != chosen)
+            when draft == null ||
+                property.item != chosen ||
+                property.id == bound)
           palette.property(
             shape.corners,
             item: property.item,
             chosen: property.item == chosen,
             guide: draft != null,
+            bound: property.id == bound,
           ),
       for (final paddock in map.paddocks)
         if (paddock.shape case final shape?
@@ -1546,7 +1558,8 @@ class _Palette {
   final Color litLine;
 
   /// Every shape beside the one being drawn, in grey, so only that one is in
-  /// colour.
+  /// colour. The property a paddock is drawn within is drawn in [litLine],
+  /// thicker.
   final Color guideLine;
   final Color fill;
   final TextStyle scaleStyle;
@@ -1569,6 +1582,7 @@ class _Palette {
     required MapItem item,
     required bool chosen,
     bool guide = false,
+    bool bound = false,
   }) => Polygon(
     points: corners,
     color: guide
@@ -1576,8 +1590,10 @@ class _Palette {
         : chosen
         ? chosenLine.withValues(alpha: 0.12)
         : fill.withValues(alpha: 0.06),
-    borderColor: guide ? guideLine : (chosen ? chosenLine : line),
-    borderStrokeWidth: guide ? 1.5 : (chosen ? 4 : 3),
+    borderColor: guide
+        ? (bound ? litLine : guideLine)
+        : (chosen ? chosenLine : line),
+    borderStrokeWidth: guide ? (bound ? 3 : 1.5) : (chosen ? 4 : 3),
     pattern: StrokePattern.dashed(segments: const [12, 8]),
     hitValue: item,
   );

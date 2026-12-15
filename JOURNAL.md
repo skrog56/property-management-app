@@ -7,6 +7,23 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — A new paddock's property was missing while it was drawn
+
+The user found that drawing a new paddock didn't show the property it goes
+in, the one outline they needed to draw up to. While drawing, the map
+leaves out the chosen shape, so a boundary being redrawn doesn't sit over
+its old self; but for a new paddock the chosen shape is the property. Its
+corners still snapped to it, unseen. Redrawing a paddock had the milder
+form: its property showed, but only as a faint grey guide like everything
+else.
+
+In both, the property a paddock must lie within is now drawn as a guide
+that stands out: 3 px, dashed as properties are, in the hover colour,
+white over imagery and black over streets, so it is still not amber and
+the shape being drawn stays the only one in colour. Redrawing a property
+still leaves its old outline out. The tests read each property's outline
+width while drawing, and three of them fail without the change.
+
 ## 2026-12-15 — A property can be drawn new on the map
 
 The map could draw a new paddock but not a new property, and with no
