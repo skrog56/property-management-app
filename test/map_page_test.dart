@@ -409,6 +409,24 @@ void main() {
     expect(find.text('Open property').hitTestable(), findsOneWidget);
   });
 
+  testPage('the room controls are a box of their own, above the rest', (
+    tester,
+  ) async {
+    await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+    // A group is a raised Material; each button's own is flat.
+    Rect box(String tooltip) => tester.getRect(
+      find.ancestor(
+        of: find.byTooltip(tooltip),
+        matching: find.byWidgetPredicate(
+          (w) => w is Material && w.elevation == 2,
+        ),
+      ),
+    );
+
+    expect(box('Hide panel'), box('Full screen'));
+    expect(box('Full screen').bottom, lessThan(box('Zoom in').top));
+  });
+
   testPage('a narrow window has no panel to put away', (tester) async {
     await pumpRouted(tester, repository: repo, location: '/map', width: 360);
     expect(find.byTooltip('Hide panel'), findsNothing);

@@ -10,8 +10,10 @@ dead ends, surprises and open questions, so context survives between sessions.
 ## 2026-12-15 — A panel that puts away, and the farm listed before typing
 
 Two requests for room and reach. On a wide window, the panel beside the map
-now slides away with *Hide panel*, a toggle among the map's controls next
-to *Full screen*, since both are about giving the map the screen. It sits
+now slides away with *Hide panel*. At the user's asking it and *Full
+screen* are a box of their own at the top of the map's controls, above zoom
+and the rest: both give the map the screen, where the others move within
+it. It sits
 among the controls rather than as a tab on the panel's edge, because an edge
 tab half way down would run into the second group of controls on a short
 window, and one button that both hides and shows is simpler than two in two

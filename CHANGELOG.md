@@ -64,7 +64,8 @@ same commit — a deliberate act, never a side effect of another change.
     lighter, and shows its head, mobs and area beside the pointer.
   - A tap chooses a property or paddock, outlined in amber, a colour nothing
     else on the map uses, and shows its details: beside the map on a wide
-    window, in a panel that *Hide panel* among the map's controls slides
+    window, in a panel that *Hide panel*, boxed with *Full screen* at the
+    top of the map's controls, slides
     away for the map's whole width, and that stays away until shown again.
     They include a link to its page and *Remove boundary*. A tap
     off every shape clears the choice. A tap inside a property chooses the

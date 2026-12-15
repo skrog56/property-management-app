@@ -1801,9 +1801,28 @@ class _MapControls extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: buttons),
     );
 
+    // What gives the map the screen, apart from what moves within it.
+    final room = [
+      if (panel case final shown?)
+        IconButton(
+          tooltip: shown ? 'Hide panel' : 'Show panel',
+          isSelected: shown,
+          icon: const Icon(Icons.view_sidebar_outlined),
+          selectedIcon: const Icon(Icons.view_sidebar),
+          onPressed: onPanel,
+        ),
+      if (fullScreen case final on?)
+        IconButton(
+          tooltip: on ? 'Exit full screen (Esc)' : 'Full screen',
+          icon: Icon(on ? Icons.fullscreen_exit : Icons.fullscreen),
+          onPressed: onFullScreen,
+        ),
+    ];
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (room.isNotEmpty) ...[group(room), const SizedBox(height: 12)],
         group([
           IconButton(
             tooltip: 'Zoom in',
@@ -1835,20 +1854,6 @@ class _MapControls extends StatelessWidget {
             icon: const Icon(Icons.straighten),
             onPressed: onMeasure,
           ),
-          if (panel case final shown?)
-            IconButton(
-              tooltip: shown ? 'Hide panel' : 'Show panel',
-              isSelected: shown,
-              icon: const Icon(Icons.view_sidebar_outlined),
-              selectedIcon: const Icon(Icons.view_sidebar),
-              onPressed: onPanel,
-            ),
-          if (fullScreen case final on?)
-            IconButton(
-              tooltip: on ? 'Exit full screen (Esc)' : 'Full screen',
-              icon: Icon(on ? Icons.fullscreen_exit : Icons.fullscreen),
-              onPressed: onFullScreen,
-            ),
         ]),
         if (actions.isNotEmpty) ...[const SizedBox(height: 12), group(actions)],
       ],
