@@ -420,8 +420,9 @@ same commit — a deliberate act, never a side effect of another change.
 ### Changed
 
 - **Areas group their thousands**, as `369,900.3 ha`, wherever they are
-  shown, and an area can be typed the same way. So do the head counts in
-  the map's legend, as `1,001 to 2,000`.
+  shown, and an area can be typed the same way. So does every head count
+  on the map: its legend, labels, details and hover card, and the place
+  finder.
 - **On a phone, Tags is under More**, where Map has taken its place in the
   bar.
 - **Home's "Last 30 days" follows the setting**, and is titled for it, as

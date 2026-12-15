@@ -1227,6 +1227,42 @@ void main() {
       expect(listed('Property · PIC QABC1234'), findsNothing);
     });
 
+    testPage('groups the thousands in every head count', (tester) async {
+      await repo.record(
+        kind: MovementKind.intake,
+        head: 1960,
+        toPaddockId: northFlat,
+        toClassId: 'calves',
+      );
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 1300,
+        mapServices: MapServices(tiles: false, places: _NoPlaces()),
+      );
+
+      // The panel's figures and its mob, and the label on the map.
+      expect(find.textContaining('2,000 head'), findsWidgets);
+      expect(
+        find.descendant(
+          of: find.byType(MapDetails),
+          matching: find.text('2,000'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(field);
+      await drain(tester);
+      expect(
+        find.descendant(
+          of: find.byType(PlaceFinder),
+          matching: find.text('Riverbend Downs · 2,000 head'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('2000'), findsNothing);
+    });
+
     testPage('a click on one of the farm takes it, though it moves the focus', (
       tester,
     ) async {

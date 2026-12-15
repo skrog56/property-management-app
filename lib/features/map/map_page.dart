@@ -14,6 +14,7 @@ import '../../data/boundary_fit.dart';
 import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../shell/breakpoints.dart';
+import '../../shell/figure.dart';
 import '../../shell/form_dialog.dart';
 import '../../shell/full_screen/full_screen.dart';
 import '../../shell/search_picker.dart';
@@ -689,7 +690,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       for (final paddock in property.paddocks)
         (
           name: paddock.name,
-          detail: '${property.name} · ${paddock.head} head',
+          detail: '${property.name} · ${figure(paddock.head)} head',
           icon: Icons.grass,
           alsoFoundBy: property.name,
           onChoose: () => _choose(paddock.item),
@@ -1843,7 +1844,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         camera.projectAtZoom(extent.northWest);
     final name = _textSize(paddock.name, palette.labelStyle);
     final headLine =
-        '${paddock.head} ${shading.headWord?.call(paddock) ?? 'head'}';
+        '${figure(paddock.head)} ${shading.headWord?.call(paddock) ?? 'head'}';
     final head = _textSize(headLine, palette.labelStyle);
 
     bool fits(double width, double height) =>
@@ -1889,7 +1890,7 @@ class _PropertyLabel extends StatelessWidget {
     final across =
         camera.projectAtZoom(extent.northEast).dx -
         camera.projectAtZoom(extent.northWest).dx;
-    final full = '${property.name} · ${property.head} head';
+    final full = '${property.name} · ${figure(property.head)} head';
     // Its name alone while the property is narrower than the whole label,
     // as it is when zoomed out among its neighbours.
     final text = across >= measure(full, style).width + 24

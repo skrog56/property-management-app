@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/app_settings.dart';
 import '../../data/repository_scope.dart';
+import '../../shell/figure.dart';
 import '../../shell/form_dialog.dart';
 import '../../shell/tier_route.dart';
 import '../properties/paddock_page.dart';
@@ -65,9 +66,10 @@ class MapDetails extends StatelessWidget {
 }
 
 /// A head count, its unit included.
-String _head(int head) => '$head head';
+String _head(int head) => '${figure(head)} head';
 
-String _paddocks(int count) => '$count ${count == 1 ? 'paddock' : 'paddocks'}';
+String _paddocks(int count) =>
+    '${figure(count)} ${count == 1 ? 'paddock' : 'paddocks'}';
 
 class _PaddockDetails extends StatelessWidget {
   const _PaddockDetails({
@@ -132,7 +134,7 @@ class _PaddockDetails extends StatelessWidget {
                 children: [
                   Expanded(child: ClassLine(mob.stockClass, maxLines: 1)),
                   const SizedBox(width: 8),
-                  Text('${mob.head}', style: theme.textTheme.titleSmall),
+                  Text(figure(mob.head), style: theme.textTheme.titleSmall),
                 ],
               ),
             ),
@@ -528,7 +530,7 @@ class HoverCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: ClassLine(
                 mob.stockClass,
-                text: '${mob.head} ${mob.label}',
+                text: '${figure(mob.head)} ${mob.label}',
                 iconSize: 16,
                 style: theme.textTheme.bodySmall,
                 maxLines: 1,
