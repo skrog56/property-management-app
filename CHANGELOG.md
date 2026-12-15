@@ -526,6 +526,9 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Fixed
 
+- **Tab goes through the map's controls before the panel beside it.** On a
+  wide window, Tab went back and forth between the two, a control then a
+  panel button, row by row.
 - **The rail scrolls on a short window**, such as a phone on its side, where
   its destinations overflowed the bottom.
 - **Activity reaches every movement.** It listed only the latest 200, with

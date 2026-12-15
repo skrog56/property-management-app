@@ -1437,6 +1437,57 @@ void main() {
       expect(camera(tester).center, start.center);
     });
 
+    // Where Tab goes from the map, round to it again: each place named once
+    // however many stops it holds, in the order they're reached.
+    Future<List<String>> tabCycle(WidgetTester tester) async {
+      final map = tester.getRect(find.byType(FlutterMap));
+      String place() {
+        final at = FocusManager.instance.primaryFocus!.rect;
+        if (at.right <= map.left) return 'rail';
+        if (at.left >= map.right) return 'panel';
+        if (at.bottom <= map.top) return 'banner';
+        return 'map';
+      }
+
+      expect(place(), 'map');
+      final cycle = ['map'];
+      for (var i = 0; i < 60; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        if (FocusManager.instance.primaryFocus!.debugLabel == 'Map') {
+          return cycle;
+        }
+        if (cycle.last != place()) cycle.add(place());
+      }
+      fail('Tab never came back to the map');
+    }
+
+    testPage('Tab goes through what is on the map before the panel', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?property=$property',
+        width: 1300,
+        mapServices: MapServices(tiles: false, places: _NoPlaces()),
+      );
+      expect(await tabCycle(tester), ['map', 'panel', 'rail']);
+    });
+
+    testPage('Tab goes through the banner, map and panel while drawing', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat&draw=1',
+        width: 1300,
+      );
+      await drain(tester);
+      expect(await tabCycle(tester), ['map', 'panel', 'rail', 'banner']);
+    });
+
     testPage('zooms glide, and quick presses add up', (tester) async {
       await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
       final start = camera(tester).zoom;

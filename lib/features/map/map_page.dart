@@ -1329,7 +1329,9 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: framed),
+          // A group, or Tab goes row by row across the map's controls and
+          // the panel.
+          Expanded(child: FocusTraversalGroup(child: framed)),
           _SidePanel(shown: _panelShown, still: _still, child: details),
         ],
       );

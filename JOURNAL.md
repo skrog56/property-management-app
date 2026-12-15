@@ -7,6 +7,36 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — Drawing from a keyboard, by hand
+
+Keyboard drawing has now been tried by hand in Chrome, a profile web build
+driven through the Claude in Chrome extension, on a wide window and at phone
+width in a 420 px frame. A property, a paddock inside it and a measurement were
+all made from the keyboard, and everything behaved as the tests say.
+
+The one real fault was older than the work: on a wide window, with something
+chosen, Tab zig-zagged between the map's controls and the panel's buttons.
+Flutter's reading order goes row by row across siblings, and nothing grouped
+the controls apart from the panel. The map's column (banner, map and controls)
+is now a `FocusTraversalGroup` beside the panel. Grouping the controls alone
+put the banner's Cancel and Save between the map and its controls while
+drawing; grouping the whole column fixes both. Two tests walk the Tab cycle,
+with a property chosen and while drawing.
+
+The extension sends Shift and Ctrl as flags on a key, not as key presses of
+their own, and Flutter tracks modifiers from the presses. Shift+Tab,
+Shift+arrow and Ctrl+Z therefore reach the app as plain Tab, arrow and Z, and
+couldn't be tried by hand; the widget tests still cover them. A build with a
+`FocusManager` listener printing to the console showed where the focus went,
+which screenshots couldn't, since Material's focus highlight on the map's icon
+buttons is faint.
+
+Still open: Measure's keyboard hint, *Press Space to measure from the
+crosshair*, widens its card, and at 420 px it only just clears the controls.
+Areas print without grouping (`369900.3 ha`). And the items left from the
+review: choosing a shape on the map by Tab, the hover card, the narrow sheet's
+grabber and the OpenStreetMap credit link.
+
 ## 2026-12-15 — Drawing from a keyboard
 
 The biggest gap the keyboard review found was that a corner could be placed
