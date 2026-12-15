@@ -31,16 +31,60 @@
 
   <title>Property Management App</title>
   <link rel="manifest" href="manifest.json">
+
+  <!--
+    Shown from the first byte until Flutter draws, which covers both the
+    engine's download and main()'s awaits before runApp. Colours are the
+    theme's surface and primary for seed 0xFF4C6B2F (lib/app/theme.dart).
+  -->
+  <style>
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      background: #f9faef;
+      color: #44483e;
+      font: 500 16px/1.4 Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+      transition: opacity 200ms ease-out;
+    }
+    #splash.gone { opacity: 0; }
+    #splash .ring {
+      width: 40px;
+      height: 40px;
+      border: 4px solid #caeea6;
+      border-top-color: #49672e;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-color-scheme: dark) {
+      #splash { background: #11140e; color: #c4c8ba; }
+      #splash .ring { border-color: #324e18; border-top-color: #afd18c; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #splash { transition: none; }
+      #splash .ring { animation-duration: 3s; }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="splash" role="status">
+    <div class="ring" aria-hidden="true"></div>
+    <div>Loading Property Management App…</div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var splash = document.getElementById('splash');
+      if (!splash) return;
+      splash.classList.add('gone');
+      setTimeout(function () { splash.remove(); }, 250);
+    }, { once: true });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
