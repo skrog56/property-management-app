@@ -7,6 +7,27 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — Lighting what a click would choose
+
+The user pointed out that hovering a shape lit nothing on the map; only the
+card beside the pointer said what was there. Now the shape a click would
+choose is outlined, white over imagery and black over streets, 3 px, with a
+15% wash of the same, dashed for a property as its own outline is. Amber
+stays only for what is chosen, as the map's colour rule has it, and where
+the lit shape shares an edge with the chosen one the amber is drawn over.
+
+What is lit is what a click chooses, not the shape under the pointer. With
+the property-first order, pointing at a paddock with nothing chosen lights
+the property, which is the honest preview; the card still describes the
+paddock and ends "Click for Riverbend Downs", so the two agree. Pointing at
+what is already chosen lights nothing more.
+
+The lit shape lives in its own notifier, `_lit`, derived from `_hovered`, so
+the layer rebuilds when what is lit changes rather than on every pointer
+move. Touch has no hover, so nothing changes on a phone.
+
+---
+
 ## 2026-12-15 — Reaching a property its paddocks cover
 
 The user found that a property whose paddocks are drawn flush, edge to edge,

@@ -271,6 +271,52 @@ void main() {
     expect(find.text('Click for Riverbend Downs'), findsOneWidget);
   });
 
+  testPage('a mouse lights what a click would choose', (tester) async {
+    await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+    final lit = find.byKey(const ValueKey('lit'));
+    double? litSouth() => tester
+        .widget<PolygonLayer>(lit)
+        .polygons
+        .single
+        .points
+        .map((p) => p.latitude)
+        .reduce(math.min);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(onScreen(tester, northFlatMiddle));
+    await tester.pump();
+    // Over North Flat, the property is lit: its south edge, not the paddock's.
+    expect(litSouth(), closeTo(_south, 1e-9));
+    await mouse.down(onScreen(tester, northFlatMiddle));
+    await mouse.up();
+    await settle(tester);
+    expect(chosenOn(tester), PropertyItem(property));
+    // The property chosen, a click takes the paddock, so that is lit.
+    expect(litSouth(), closeTo(_south + 0.01, 1e-9));
+    // Not in amber, which is only what is chosen.
+    expect(
+      tester.widget<PolygonLayer>(lit).polygons.single.borderColor,
+      isNot(
+        tester
+            .widget<PolylineLayer>(find.byType(PolylineLayer))
+            .polylines
+            .single
+            .color,
+      ),
+    );
+
+    await mouse.down(onScreen(tester, northFlatMiddle));
+    await mouse.up();
+    await settle(tester);
+    expect(litSouth(), closeTo(_south, 1e-9));
+
+    await mouse.moveTo(offEveryShape(tester));
+    await tester.pump();
+    expect(lit, findsNothing);
+  });
+
   testPage('what is chosen is outlined in its own colour, over the rest', (
     tester,
   ) async {

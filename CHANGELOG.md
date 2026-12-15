@@ -59,7 +59,9 @@ same commit — a deliberate act, never a side effect of another change.
     browser full screen too, and on a phone it hides the status and
     navigation bars. The same control, Esc or Back leaves it, as does
     opening a page from the map.
-  - With a mouse, pointing at a shape shows its head, mobs and area.
+  - With a mouse, pointing at a shape shows its head, mobs and area, and
+    lights what a click there would choose: outlined in white over
+    imagery, black over streets, and washed lighter.
   - A tap chooses a property or paddock, outlined in amber, a colour nothing
     else on the map uses, and shows its details: beside the map on a wide
     window. They include a link to its page and *Remove boundary*. A tap

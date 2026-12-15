@@ -102,6 +102,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   final _hovered = ValueNotifier<({MapItem item, MapItem? next, Offset at})?>(
     null,
   );
+
+  /// What a click where the pointer is would choose, lit on the map. Apart
+  /// from [_hovered], so the map redraws only as it changes, not as the
+  /// pointer moves.
+  final _lit = ValueNotifier<MapItem?>(null);
   Overview? _seen;
   FarmMap? _latest;
 
@@ -165,6 +170,13 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     _chosen = _linked(widget);
     _draw = widget.draw;
     _forgetLink();
+    _hovered.addListener(
+      () => _lit.value = switch (_hovered.value) {
+        (:final next?, item: _, at: _) => next,
+        (:final item, next: _, at: _) => item,
+        null => null,
+      },
+    );
   }
 
   @override
@@ -219,6 +231,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     _camera.dispose();
     _hits.dispose();
     _hovered.dispose();
+    _lit.dispose();
     super.dispose();
   }
 
@@ -1214,6 +1227,29 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                   ),
                 ),
         ),
+        // What a click would choose, under the chosen outline where they
+        // share an edge. It takes no taps.
+        if (editing == null)
+          ValueListenableBuilder(
+            valueListenable: _lit,
+            builder: (context, lit, _) => switch (lit == chosen
+                ? null
+                : switch (lit) {
+                    PropertyItem(:final id) => map.property(id)?.shape,
+                    PaddockItem(:final id) => map.paddock(id)?.shape,
+                    null => null,
+                  }) {
+              final shape? => IgnorePointer(
+                child: PolygonLayer(
+                  key: const ValueKey('lit'),
+                  polygons: [
+                    palette.lit(shape.corners, property: lit is PropertyItem),
+                  ],
+                ),
+              ),
+              null => const SizedBox.shrink(),
+            },
+          ),
         // The chosen outline again, over the shapes that share its edges: a
         // property's paddocks are drawn above it. It takes no taps, so a tap
         // still finds the shape beneath.
@@ -1391,6 +1427,7 @@ class _Palette {
           ? Colors.white.withValues(alpha: 0.55)
           : Colors.black.withValues(alpha: 0.45),
       fill = theme.colorScheme.primaryFixed,
+      litLine = base.isDark ? Colors.white : Colors.black,
       scaleStyle = theme.textTheme.labelMedium!.copyWith(
         color: base.isDark ? Colors.white : Colors.black,
         shadows: [
@@ -1416,6 +1453,9 @@ class _Palette {
   final Color line;
   final Color chosenLine;
 
+  /// What a click would choose: not amber, which is only what is chosen.
+  final Color litLine;
+
   /// Every shape beside the one being drawn, in grey, so only that one is in
   /// colour.
   final Color guideLine;
@@ -1439,6 +1479,18 @@ class _Palette {
     borderStrokeWidth: guide ? 1.5 : (chosen ? 4 : 3),
     pattern: StrokePattern.dashed(segments: const [12, 8]),
     hitValue: item,
+  );
+
+  /// The shape a click would choose, lit over the rest, dashed as a
+  /// property is.
+  Polygon lit(List<LatLng> corners, {required bool property}) => Polygon(
+    points: corners,
+    color: litLine.withValues(alpha: 0.15),
+    borderColor: litLine,
+    borderStrokeWidth: 3,
+    pattern: property
+        ? StrokePattern.dashed(segments: const [12, 8])
+        : const StrokePattern.solid(),
   );
 
   Polygon<MapItem> paddock(
