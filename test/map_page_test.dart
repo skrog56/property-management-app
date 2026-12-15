@@ -26,6 +26,7 @@ import 'package:property_management_app/features/map/map_panel.dart';
 import 'package:property_management_app/features/map/map_services.dart';
 import 'package:property_management_app/features/map/map_tiles.dart';
 import 'package:property_management_app/features/map/paths.dart';
+import 'package:property_management_app/features/map/place_finder.dart';
 import 'package:property_management_app/features/map/place_search.dart';
 import 'package:property_management_app/features/map/tile_client.dart';
 import 'package:property_management_app/features/properties/paths.dart';
@@ -380,6 +381,38 @@ void main() {
       expect(chosenOn(tester), PropertyItem(property));
       expect(camera(tester).center.latitude, closeTo(_south + 0.01, 1e-3));
     });
+  });
+
+  testPage('the panel beside the map puts away, and stays away', (
+    tester,
+  ) async {
+    await pumpRouted(
+      tester,
+      repository: repo,
+      location: '/map?property=$property',
+      width: 1300,
+    );
+    final mapWidth = tester.getSize(find.byType(FlutterMap)).width;
+    expect(find.text('Open property').hitTestable(), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Hide panel'));
+    await settle(tester);
+    expect(tester.getSize(find.byType(FlutterMap)).width, mapWidth + 361);
+    expect(find.text('Open property').hitTestable(), findsNothing);
+    expect(repo.settings['map.panel'], 'hidden');
+    // What is chosen stays chosen.
+    expect(chosenOn(tester), PropertyItem(property));
+
+    await tester.tap(find.byTooltip('Show panel'));
+    await settle(tester);
+    expect(tester.getSize(find.byType(FlutterMap)).width, mapWidth);
+    expect(find.text('Open property').hitTestable(), findsOneWidget);
+  });
+
+  testPage('a narrow window has no panel to put away', (tester) async {
+    await pumpRouted(tester, repository: repo, location: '/map', width: 360);
+    expect(find.byTooltip('Hide panel'), findsNothing);
+    expect(find.byTooltip('Show panel'), findsNothing);
   });
 
   testPage('a mouse lights what a click would choose', (tester) async {
@@ -1015,6 +1048,39 @@ void main() {
       expect(location(router), '/map');
       // The property's label on the map reads the same; the result is gone.
       expect(result, findsNothing);
+    });
+
+    testPage('lists the whole farm before anything is typed', (tester) async {
+      final places = _NoPlaces();
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map',
+        width: 1300,
+        mapServices: MapServices(tiles: false, places: places),
+      );
+      // The map's own label for the property reads the same as its paddock.
+      Finder listed(String subtitle) => find.descendant(
+        of: find.byType(PlaceFinder),
+        matching: find.text(subtitle),
+      );
+
+      await tester.tap(field);
+      await drain(tester);
+      expect(places.asked, isEmpty);
+      // Each property, then its paddocks.
+      expect(listed('Property · PIC QABC1234'), findsOneWidget);
+      expect(listed('Riverbend Downs · 40 head'), findsOneWidget);
+      expect(listed('Riverbend Downs · 0 head'), findsNWidgets(2));
+      expect(
+        tester.getTopLeft(listed('Property · PIC QABC1234')).dy,
+        lessThan(tester.getTopLeft(listed('Riverbend Downs · 40 head')).dy),
+      );
+
+      await tester.tap(listed('Riverbend Downs · 40 head'));
+      await settle(tester);
+      expect(chosenOn(tester), PaddockItem(northFlat));
+      expect(listed('Property · PIC QABC1234'), findsNothing);
     });
 
     testPage('finds a property by its PIC', (tester) async {

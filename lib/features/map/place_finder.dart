@@ -68,7 +68,7 @@ class _PlaceFinderState extends State<PlaceFinder> {
   @override
   void initState() {
     super.initState();
-    // The farm's own matches show only while the field is typed in.
+    // The farm's own places show only while the field has the focus.
     _focus.addListener(() => setState(() {}));
   }
 
@@ -80,7 +80,8 @@ class _PlaceFinderState extends State<PlaceFinder> {
       for (final term in _query.text.toLowerCase().split(RegExp(r'\s+')))
         if (term.isNotEmpty) term,
     ];
-    if (terms.isEmpty) return const [];
+    // Nothing typed yet, every one of them, to choose from as a list.
+    if (terms.isEmpty) return widget.own;
     return [
       for (final place in widget.own)
         if (terms.every(

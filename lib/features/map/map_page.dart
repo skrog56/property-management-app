@@ -64,6 +64,9 @@ const _farthest = 3.0, _deepest = 21.0;
 
 const _panelWidth = 360.0;
 
+/// Whether the panel beside the map on a wide window is put away, kept.
+const _panelSetting = 'map.panel';
+
 class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   LivestockRepository? _repository;
   late Stream<Overview> _overview;
@@ -262,6 +265,8 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// The platform asks for less motion, so the camera cuts rather than
   /// glides.
   bool get _still => MediaQuery.disableAnimationsOf(context);
+
+  bool get _panelShown => _repository!.settings[_panelSetting] != 'hidden';
 
   void _fitChosen() {
     if (!mounted || !_ready) return;
@@ -979,6 +984,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                     () => _measure == null ? _startMeasure(map) : _endMeasure(),
                   ),
             measuring: _measure != null,
+            panel: wide ? _panelShown : null,
+            onPanel: () => _repository!.settings.put(
+              _panelSetting,
+              _panelShown ? 'hidden' : 'shown',
+            ),
             fullScreen: _fullScreen?.on,
             onFullScreen: () {
               final fullScreen = _fullScreen;
@@ -1082,8 +1092,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(child: framed),
-          const VerticalDivider(width: 1, thickness: 1),
-          SizedBox(width: _panelWidth, child: details),
+          _SidePanel(shown: _panelShown, still: _still, child: details),
         ],
       );
     }
@@ -1750,6 +1759,8 @@ class _MapControls extends StatelessWidget {
     required this.located,
     required this.onMeasure,
     required this.measuring,
+    required this.panel,
+    required this.onPanel,
     required this.fullScreen,
     required this.onFullScreen,
     required this.actions,
@@ -1767,6 +1778,11 @@ class _MapControls extends StatelessWidget {
   /// Null while drawing, which measures as it goes.
   final VoidCallback? onMeasure;
   final bool measuring;
+
+  /// Whether the panel beside the map is shown, or null where there is
+  /// none, as on a narrow window.
+  final bool? panel;
+  final VoidCallback onPanel;
 
   /// Null where the page can't have the whole screen.
   final bool? fullScreen;
@@ -1819,6 +1835,14 @@ class _MapControls extends StatelessWidget {
             icon: const Icon(Icons.straighten),
             onPressed: onMeasure,
           ),
+          if (panel case final shown?)
+            IconButton(
+              tooltip: shown ? 'Hide panel' : 'Show panel',
+              isSelected: shown,
+              icon: const Icon(Icons.view_sidebar_outlined),
+              selectedIcon: const Icon(Icons.view_sidebar),
+              onPressed: onPanel,
+            ),
           if (fullScreen case final on?)
             IconButton(
               tooltip: on ? 'Exit full screen (Esc)' : 'Full screen',
@@ -1828,6 +1852,55 @@ class _MapControls extends StatelessWidget {
         ]),
         if (actions.isNotEmpty) ...[const SizedBox(height: 12), group(actions)],
       ],
+    );
+  }
+}
+
+/// The panel beside the map on a wide window, which slides away to give the
+/// map its width. Put away, nothing in it takes a tap, the focus or a
+/// screen reader's attention.
+class _SidePanel extends StatelessWidget {
+  const _SidePanel({
+    required this.shown,
+    required this.still,
+    required this.child,
+  });
+
+  final bool shown;
+  final bool still;
+  final Widget child;
+
+  static const _width = _panelWidth + 1;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: still ? Duration.zero : const Duration(milliseconds: 250),
+      curve: Curves.easeInOutCubic,
+      width: shown ? _width : 0,
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: AlignmentDirectional.centerStart,
+          minWidth: _width,
+          maxWidth: _width,
+          child: ExcludeFocus(
+            excluding: !shown,
+            child: ExcludeSemantics(
+              excluding: !shown,
+              child: IgnorePointer(
+                ignoring: !shown,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const VerticalDivider(width: 1, thickness: 1),
+                    SizedBox(width: _panelWidth, child: child),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

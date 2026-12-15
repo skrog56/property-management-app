@@ -7,6 +7,31 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — A panel that puts away, and the farm listed before typing
+
+Two requests for room and reach. On a wide window, the panel beside the map
+now slides away with *Hide panel*, a toggle among the map's controls next
+to *Full screen*, since both are about giving the map the screen. It sits
+among the controls rather than as a tab on the panel's edge, because an edge
+tab half way down would run into the second group of controls on a short
+window, and one button that both hides and shows is simpler than two in two
+places. The choice is kept in the `map.panel` setting, as the base and place
+names are. Put away, the panel still holds what is chosen: a tap still
+chooses, the hover card still describes, and the toggle brings it back. It
+isn't opened on its own when something is chosen or drawn, since the user
+put it away for the room. While put away, nothing in it takes a tap, the
+focus or a screen reader. The slide is a width animation of 250 ms, cut
+when motion is reduced, with the panel's content laid out at its full
+width throughout so it slides rather than squeezes.
+
+The search over the map now lists every property, each with its paddocks
+beneath, the moment it has the focus, before anything is typed; typing
+narrows it as before, to six. Nominatim is still asked only on submit. A
+very large station's list is long, but it scrolls in the same 360-pixel
+card, and narrowing is a keystroke away.
+
+---
+
 ## 2026-12-15 — A double tap goes to what it chooses
 
 The user asked for a double click to bring the camera to the property or

@@ -64,7 +64,9 @@ same commit — a deliberate act, never a side effect of another change.
     lighter, and shows its head, mobs and area beside the pointer.
   - A tap chooses a property or paddock, outlined in amber, a colour nothing
     else on the map uses, and shows its details: beside the map on a wide
-    window. They include a link to its page and *Remove boundary*. A tap
+    window, in a panel that *Hide panel* among the map's controls slides
+    away for the map's whole width, and that stays away until shown again.
+    They include a link to its page and *Remove boundary*. A tap
     off every shape clears the choice. A tap inside a property chooses the
     property first and the paddock under it second, so a property its
     paddocks cover edge to edge is still a tap away; once a paddock is
@@ -139,8 +141,9 @@ same commit — a deliberate act, never a side effect of another change.
   tapped, or the area and perimeter they enclose, and saves nothing. Points
   snap to whatever is drawn, and taps on a shape measure rather than choose
   it. *Undo*, *Clear* and *Done* sit with the reading, and Esc ends it.
-- **Find a paddock or place.** A search over the map finds the farm's own
-  properties and paddocks as it is typed, by name, property or PIC, and a
+- **Find a paddock or place.** A search over the map lists the farm's own
+  properties, each with its paddocks, as soon as it is chosen, and narrows
+  them as it is typed, by name, property or PIC. It also finds a
   town, road or landmark in Australia by name, nearest the view first. It
   moves the map to the one chosen. Places are searched only when asked, by
   Enter or the keyboard's search key, not as they are typed, and are listed

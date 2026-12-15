@@ -106,11 +106,14 @@ lib/
                       CameraGlide, which every move the app makes
                       goes through rather than `fitCamera` or `move`,
                       so the camera glides, or cuts when motion is
-                      reduced; PlaceFinder, the farm's own places
-                      narrowed as typed and a search by name through
+                      reduced; PlaceFinder, the farm's own places,
+                      all of them once focused, narrowed as typed, and a
+                      search by name through
                       Nominatim, whose policy it keeps (on submit only,
-                      one request a second, results kept); on a narrow
-                      window the details or drawing panel in a
+                      one request a second, results kept); on a wide
+                      window the details or drawing panel beside the
+                      map, which `map.panel` keeps put away, or on a narrow
+                      window in a
                       DraggableScrollableSheet, with the credit and scale
                       kept clear of it; ColourBy and Shading, what fills
                       the paddocks and the MapLegend that says so;
