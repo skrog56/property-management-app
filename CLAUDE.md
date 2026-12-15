@@ -470,6 +470,15 @@ theme. Linux, Android and web ask for Roboto by default and get the bundled
 copy; Windows and Apple platforms ask for their system fonts and keep them.
 Setting `fontFamily` in `buildTheme` would override those too.
 
+Widget tests run as Android with a touch pointer, which is the one case
+where a press outside a text field leaves its focus alone. In a browser,
+and on the desktop with a mouse, the press takes the focus before the click
+lands, so anything shown only while a field has the focus is gone by then.
+Test such a click with `kind: PointerDeviceKind.mouse` and a frame pumped
+between down and up (`startGesture`, `pump`, `up`), since `tester.tap`
+draws none. Whatever floats beside a field and is clicked belongs in a
+`TextFieldTapRegion`, as `PlaceFinder`'s results are.
+
 Text with inline links is `Text.rich` with `WidgetSpan`s, which
 `find.textContaining` reads as a placeholder. Use `findRichText`, which puts
 the link text back.

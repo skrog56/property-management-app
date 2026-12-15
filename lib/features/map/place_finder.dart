@@ -156,80 +156,86 @@ class _PlaceFinderState extends State<PlaceFinder> {
           ),
         ),
         if (own.isNotEmpty || outcome != null)
-          Card(
-            margin: const EdgeInsets.only(top: 8),
-            clipBehavior: Clip.antiAlias,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 360),
-              child: ListView(
-                shrinkWrap: true,
-                padding: EdgeInsets.zero,
-                children: [
-                  for (final place in own)
-                    ListTile(
-                      leading: Icon(place.icon),
-                      title: Text(place.name),
-                      subtitle: Text(
-                        place.detail,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onTap: () => _chooseOwn(place),
-                    ),
-                  if (own.isNotEmpty && outcome != null)
-                    const Divider(height: 1),
-                  ...switch (outcome) {
-                    null => const <Widget>[],
-                    _Searching() => const [
-                      Padding(
-                        padding: EdgeInsets.all(16),
-                        child: LinearProgressIndicator(),
-                      ),
-                    ],
-                    _Failed() => [
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          'The place search couldn’t be reached. Check the '
-                          'connection and try again.',
-                          style: muted,
+          // Part of the field, as a press outside it takes its focus on the
+          // web and the desktop, which would put the farm's own results
+          // away before a click on one landed.
+          TextFieldTapRegion(
+            child: Card(
+              margin: const EdgeInsets.only(top: 8),
+              clipBehavior: Clip.antiAlias,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 360),
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  children: [
+                    for (final place in own)
+                      ListTile(
+                        leading: Icon(place.icon),
+                        title: Text(place.name),
+                        subtitle: Text(
+                          place.detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
+                        onTap: () => _chooseOwn(place),
                       ),
-                    ],
-                    _Found(:final query, places: []) => [
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          'Nothing found for “$query”.',
-                          style: muted,
+                    if (own.isNotEmpty && outcome != null)
+                      const Divider(height: 1),
+                    ...switch (outcome) {
+                      null => const <Widget>[],
+                      _Searching() => const [
+                        Padding(
+                          padding: EdgeInsets.all(16),
+                          child: LinearProgressIndicator(),
                         ),
-                      ),
-                    ],
-                    _Found(:final places) => [
-                      for (final place in places)
-                        ListTile(
-                          leading: const Icon(Icons.place_outlined),
-                          title: Text(place.name),
-                          subtitle: Text(
-                            place.detail,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          onTap: () => _choose(place),
-                        ),
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: TextButton(
-                          onPressed: () => launchUrl(widget.search.creditLink),
+                      ],
+                      _Failed() => [
+                        Padding(
+                          padding: const EdgeInsets.all(16),
                           child: Text(
-                            widget.search.credit,
-                            style: theme.textTheme.labelSmall,
+                            'The place search couldn’t be reached. Check the '
+                            'connection and try again.',
+                            style: muted,
                           ),
                         ),
-                      ),
-                    ],
-                  },
-                ],
+                      ],
+                      _Found(:final query, places: []) => [
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            'Nothing found for “$query”.',
+                            style: muted,
+                          ),
+                        ),
+                      ],
+                      _Found(:final places) => [
+                        for (final place in places)
+                          ListTile(
+                            leading: const Icon(Icons.place_outlined),
+                            title: Text(place.name),
+                            subtitle: Text(
+                              place.detail,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            onTap: () => _choose(place),
+                          ),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton(
+                            onPressed: () =>
+                                launchUrl(widget.search.creditLink),
+                            child: Text(
+                              widget.search.credit,
+                              style: theme.textTheme.labelSmall,
+                            ),
+                          ),
+                        ),
+                      ],
+                    },
+                  ],
+                ),
               ),
             ),
           ),

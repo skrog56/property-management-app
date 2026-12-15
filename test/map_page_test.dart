@@ -1101,6 +1101,37 @@ void main() {
       expect(listed('Property · PIC QABC1234'), findsNothing);
     });
 
+    testPage('a click on one of the farm takes it, though it moves the focus', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map',
+        width: 1300,
+        mapServices: MapServices(tiles: false, places: _NoPlaces()),
+      );
+      await tester.tap(field);
+      await tester.enterText(field, 'cre');
+      await drain(tester);
+
+      // A press outside the field takes its focus, on the web and the
+      // desktop, and a frame passes before the click lands.
+      final click = await tester.startGesture(
+        tester.getCenter(
+          find.descendant(
+            of: find.byType(PlaceFinder),
+            matching: find.text('Creek'),
+          ),
+        ),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump(const Duration(milliseconds: 80));
+      await click.up();
+      await settle(tester);
+      expect(chosenOn(tester), PaddockItem(creek));
+    });
+
     testPage('finds a property by its PIC', (tester) async {
       await pumpRouted(
         tester,

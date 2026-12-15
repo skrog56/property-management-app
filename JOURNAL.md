@@ -7,6 +7,31 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — A click on the farm's own search results did nothing
+
+The user found that clicking a paddock or property in the search's results
+did nothing on the web: no choice, no camera. The farm's own results show
+only while the field has the focus, and Flutter drops a text field's focus
+on a press outside it, on the desktop for a mouse and in a browser for any
+pointer. So the press took the focus, the next frame put the results away,
+and the release landed on the map beneath. Nominatim's results were spared,
+since they don't depend on the focus. It had been so since the farm's own
+results were added; listing them before anything is typed made it easy to
+find.
+
+The tests missed it twice over: they run as Android with a touch pointer,
+the one case that keeps the focus, and `tester.tap` presses and releases in
+the same frame, so even a mouse tap reached a list not yet rebuilt. The new
+test clicks with a mouse and pumps a frame between down and up, and failed
+until the fix.
+
+The fix is Flutter's own for this: the results card is a
+`TextFieldTapRegion`, so a press on it counts as within the field and the
+focus stays until a result is chosen, which puts it away on purpose. The
+trap is written into CLAUDE.md's Tests section.
+
+---
+
 ## 2026-12-15 — A panel that puts away, and the farm listed before typing
 
 Two requests for room and reach. On a wide window, the panel beside the map
