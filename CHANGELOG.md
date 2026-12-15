@@ -53,6 +53,9 @@ same commit — a deliberate act, never a side effect of another change.
     long way and back in as it arrives, rather than jumping. It cuts
     straight there when the device asks for reduced motion, and a drag or
     pinch takes over at once. Quick presses of zoom add up.
+  - **From the keyboard**, the arrow keys move the map a step, a little
+    with Shift, and + and − zoom, while the map has the focus, which a ring
+    around it shows once a key is pressed.
   - A scale bar sits in the map's bottom corner.
   - **Full screen**, from the map's controls, puts the app's navigation and
     header away so the map has the whole window. In a browser it takes the
@@ -138,6 +141,13 @@ same commit — a deliberate act, never a side effect of another change.
   - With a keyboard, Esc cancels, Enter saves, Delete removes the chosen
     corner and Ctrl+Z (⌘Z on Apple keyboards) undoes. Each button's
     tooltip names its key.
+  - **Drawing needs no mouse.** Once a key is pressed, a crosshair sits in
+    the middle of the map, with dashes for the edges a corner there would
+    make and a ring where it would snap to. The arrow keys move the map
+    under it, Space adds a corner there, [ and ] choose the corner before
+    or after and bring it under the crosshair, and M moves the chosen
+    corner to the crosshair. The drawing panel says so while the keyboard
+    is in use. A click or tap puts the crosshair away.
   - Saving needs at least three corners and edges that don't cross.
   - **A paddock lies within its property.** A corner put or dragged near the
     property's boundary snaps onto its edge or corner, so a shared fence
@@ -163,6 +173,7 @@ same commit — a deliberate act, never a side effect of another change.
   tapped, or the area and perimeter they enclose, and saves nothing. Points
   snap to whatever is drawn, and taps on a shape measure rather than choose
   it. *Undo*, *Clear* and *Done* sit with the reading, and Esc ends it.
+  From the keyboard, Space measures from the crosshair, as drawing does.
 - **Find a paddock or place.** A search over the map lists the farm's own
   properties, each with its paddocks, as soon as it is chosen, and narrows
   them as it is typed, by name, property or PIC. It also finds a

@@ -303,6 +303,125 @@ LatLng snapToGuides(List<List<LatLng>> guides, LatLng at, MapCamera camera) {
   return nearest ?? at;
 }
 
+/// Where the keys put a corner: the middle of what is seen of the map, the
+/// [inset] at its foot being under a sheet.
+LatLng aimOf(MapCamera camera, {double inset = 0}) =>
+    camera.screenOffsetToLatLng(
+      Offset(camera.size.width / 2, (camera.size.height - inset) / 2),
+    );
+
+/// A crosshair where the keys put a corner in [draft], a ring where it would
+/// snap to, and dashed, the edges it would make. Not [closed], only the one
+/// from the chosen corner.
+class AimLayer extends StatelessWidget {
+  const AimLayer({
+    super.key,
+    required this.draft,
+    required this.colors,
+    required this.base,
+    this.closed = true,
+    this.inset = 0,
+  });
+
+  final BoundaryDraft draft;
+  final ColorScheme colors;
+  final MapBase base;
+  final bool closed;
+  final double inset;
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    final aim = aimOf(camera, inset: inset);
+    final target = snapToGuides(draft.guides, aim, camera);
+    final corners = draft.corners;
+    final from = draft.selected ?? corners.length - 1;
+    final line = base.isDark
+        ? colors.tertiaryFixed
+        : colors.onTertiaryFixedVariant;
+    final onScreen = camera.latLngToScreenOffset(aim);
+    final snapped = camera.latLngToScreenOffset(target);
+
+    return IgnorePointer(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (corners.isNotEmpty)
+            PolylineLayer(
+              polylines: [
+                Polyline(
+                  points: [
+                    corners[from],
+                    target,
+                    if (closed && corners.length >= 2)
+                      corners[(from + 1) % corners.length],
+                  ],
+                  color: line,
+                  strokeWidth: 2,
+                  pattern: StrokePattern.dashed(segments: const [8, 6]),
+                ),
+              ],
+            ),
+          if ((snapped - onScreen).distance >= 1)
+            Positioned(
+              left: snapped.dx - 9,
+              top: snapped.dy - 9,
+              width: 18,
+              height: 18,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: line, width: 3),
+                ),
+              ),
+            ),
+          Positioned(
+            left: onScreen.dx - 16,
+            top: onScreen.dy - 16,
+            width: 32,
+            height: 32,
+            child: const CustomPaint(painter: _Crosshair()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dark under light, to read over imagery and streets alike, open in the
+/// middle so what it is on shows.
+class _Crosshair extends CustomPainter {
+  const _Crosshair();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final middle = size.center(Offset.zero);
+    final reach = size.shortestSide / 2;
+    const gap = 4.0;
+    for (final (color, width) in [(Colors.black54, 4.0), (Colors.white, 2.0)]) {
+      final paint = Paint()
+        ..color = color
+        ..strokeWidth = width
+        ..strokeCap = StrokeCap.round;
+      for (final towards in const [
+        Offset(1, 0),
+        Offset(-1, 0),
+        Offset(0, 1),
+        Offset(0, -1),
+      ]) {
+        canvas.drawLine(
+          middle + towards * gap,
+          middle + towards * reach,
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Crosshair oldDelegate) => false;
+}
+
 /// A corner, or the middle of an edge, which a tap chooses or splits and a
 /// drag moves.
 class _Handle extends StatefulWidget {
@@ -396,6 +515,8 @@ class _HandleState extends State<_Handle> {
     final size = widget.splitsEdge ? 12.0 : (chosen ? 22.0 : 16.0);
 
     return Semantics(
+      // Its own, or it is merged into the map's while the map has the focus.
+      container: true,
       label: widget.label,
       button: true,
       // Claims the pointer at once, so the map neither pans under a drag nor
@@ -631,9 +752,13 @@ class DrawPanel extends StatelessWidget {
     this.within,
     this.held = const [],
     this.neighbours = const [],
+    this.keyboard,
   });
 
   final BoundaryDraft draft;
+
+  /// Whether the keyboard is in use, and its keys are said.
+  final ValueListenable<bool>? keyboard;
 
   /// The property a paddock being drawn lies within, by name, a property's
   /// paddocks, in the order of [BoundaryDraft.holds], and a paddock's
@@ -658,7 +783,7 @@ class DrawPanel extends StatelessWidget {
     );
 
     return ListenableBuilder(
-      listenable: draft,
+      listenable: Listenable.merge([draft, keyboard]),
       builder: (context, _) {
         final area = unit.format(draft.hectares);
         final stray = strayNote(
@@ -678,6 +803,16 @@ class DrawPanel extends StatelessWidget {
               'corner to move it, or the dot between two to add one.',
               style: muted,
             ),
+            if (keyboard?.value ?? false) ...[
+              const SizedBox(height: 4),
+              Text(
+                'From the keyboard, the arrows move the map under the '
+                'crosshair, by a little with Shift, and + and − zoom. Space '
+                'adds a corner there, [ and ] choose the corner before or '
+                'after, and M moves the chosen one to the crosshair.',
+                style: muted,
+              ),
+            ],
             if (draft.corners.length >= 3) ...[
               const SizedBox(height: 12),
               Text(switch (hectaresNow) {
@@ -744,9 +879,13 @@ class MeasurePanel extends StatelessWidget {
     required this.unit,
     required this.onArea,
     required this.onDone,
+    this.keyboard = false,
   });
 
   final BoundaryDraft draft;
+
+  /// Whether the keyboard is in use, and Space is said rather than a tap.
+  final bool keyboard;
 
   /// Closing the points into a shape, rather than a line through them.
   final bool area;
@@ -759,9 +898,12 @@ class MeasurePanel extends StatelessWidget {
     final theme = Theme.of(context);
     final corners = draft.corners;
     final reading = switch ((area, corners.length)) {
+      (_, 0) when keyboard => 'Press Space to measure from the crosshair',
       (_, 0) => 'Tap the map to measure',
+      (false, 1) when keyboard => 'Move the map, and press Space again',
       (false, 1) => 'Tap another point',
       (false, _) => formatLength(Boundary.lengthOf(corners)),
+      (true, < 3) when keyboard => 'Add at least three points with Space',
       (true, < 3) => 'Tap at least three points',
       (true, _) when draft.fault == RingFault.edgesCross =>
         'Two of its edges cross',

@@ -103,7 +103,8 @@ lib/
                       and BoundaryDraft holds the corners and their
                       undo, what they must lie within, take in or keep
                       clear of, and its guides, which `snapToGuides`
-                      puts a corner onto); Measure, a BoundaryDraft
+                      puts a corner onto, by a tap or at AimLayer's
+                      crosshair by a key); Measure, a BoundaryDraft
                       that is never saved, in MeasurePanel;
                       CameraGlide, which every move the app makes
                       goes through rather than `fitCamera` or `move`,
@@ -309,6 +310,14 @@ for colour blindness against both bases. A fourth animal can't be told
 apart by everyone, so the rest are *Mixed or other*. When a paddock was
 last grazed is `PaddockSummary.lastGrazed`, folded from the ledger like a
 head count.
+
+**The map's keys belong to `_mapKeys`**, the node flutter_map is given as its
+own, with its arrow panning off: the page steps the camera itself. They are
+handled only while that node has the primary focus, so a field over the map
+still gets what is typed into it. The crosshair and focus ring show only while
+`KeyboardInUse`, so a mouse or touch sees neither. Anything labelled inside the
+map is a `Semantics(container: true)`: the map's focused node otherwise takes
+its label, and `find.bySemanticsLabel` then finds the whole map.
 
 **Location is asked for while the app is open, never in the background**, and
 each platform needs its own leave: both location permissions in the Android

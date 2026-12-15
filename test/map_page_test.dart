@@ -1369,6 +1369,74 @@ void main() {
     MapCamera camera(WidgetTester tester) =>
         MapCamera.of(tester.element(find.byType(PolygonLayer<MapItem>)));
 
+    testPage('the arrows step the map, a little with Shift, and + and − zoom', (
+      tester,
+    ) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+      final start = camera(tester);
+      final middle = start.latLngToScreenOffset(start.center);
+      // Where what was in the middle has gone.
+      Offset gone() =>
+          camera(tester).latLngToScreenOffset(start.center) - middle;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await settle(tester);
+      expect(gone().dx, closeTo(-64, 0.5));
+      expect(gone().dy, closeTo(0, 0.5));
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await settle(tester);
+      expect(gone().dy, closeTo(-4, 0.5));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+      await settle(tester);
+      expect(camera(tester).zoom, closeTo(start.zoom + 1, 1e-9));
+      await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+      await settle(tester);
+      expect(camera(tester).zoom, closeTo(start.zoom, 1e-9));
+    });
+
+    testPage('the map shows its focus once a key moves it, not a click', (
+      tester,
+    ) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+      final ring = find.byKey(const ValueKey('map focus'));
+      expect(ring, findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await settle(tester);
+      expect(ring, findsOneWidget);
+
+      await tester.tapAt(offEveryShape(tester));
+      await drain(tester);
+      expect(ring, findsNothing);
+    });
+
+    testPage("the map's keys are left to a field being typed in", (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map',
+        width: 1300,
+        mapServices: MapServices(tiles: false, places: _NoPlaces()),
+      );
+      await tester.tap(
+        find.widgetWithText(TextField, 'Find a paddock or place'),
+      );
+      await drain(tester);
+      final start = camera(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await settle(tester);
+      expect(camera(tester).zoom, start.zoom);
+      expect(camera(tester).center, start.center);
+    });
+
     testPage('zooms glide, and quick presses add up', (tester) async {
       await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
       final start = camera(tester).zoom;
@@ -1895,6 +1963,172 @@ void main() {
         await settle(tester);
 
         expect(find.text('Discard this boundary?'), findsOneWidget);
+      });
+
+      Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await settle(tester);
+      }
+
+      Offset middle(WidgetTester tester) =>
+          tester.getCenter(find.byType(FlutterMap));
+
+      Offset corner(WidgetTester tester, int n) =>
+          tester.getCenter(find.bySemanticsLabel('Corner $n'));
+
+      /// From the middle, where North Flat and Creek meet, into the
+      /// property's empty south-east quarter, a corner at each turn.
+      Future<void> keyedTriangle(WidgetTester tester) async {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        expect(find.byType(AimLayer), findsOneWidget);
+        await press(tester, LogicalKeyboardKey.space);
+        expect(
+          corner(tester, 1),
+          offsetMoreOrLessEquals(middle(tester), epsilon: 1),
+        );
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        await press(tester, LogicalKeyboardKey.space);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await press(tester, LogicalKeyboardKey.space);
+        expect(
+          corner(tester, 3),
+          offsetMoreOrLessEquals(middle(tester), epsilon: 1),
+        );
+        expect(
+          corner(tester, 1),
+          offsetMoreOrLessEquals(
+            middle(tester) - const Offset(64, 64),
+            epsilon: 1,
+          ),
+        );
+      }
+
+      testPage('Space puts a corner at the crosshair, then Enter saves', (
+        tester,
+      ) async {
+        final router = await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?paddock=$houseYards&draw=1',
+          width: 1300,
+        );
+        expect(find.byType(AimLayer), findsNothing);
+
+        await keyedTriangle(tester);
+        await press(tester, LogicalKeyboardKey.enter);
+
+        expect(location(router), '/map');
+        expect((await yards()).shape!.corners, hasLength(3));
+      });
+
+      testPage('[ and ] bring a corner under the crosshair, and M moves it', (
+        tester,
+      ) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?paddock=$houseYards&draw=1',
+          width: 1300,
+        );
+        await keyedTriangle(tester);
+
+        // From the last, round to the first.
+        await press(tester, LogicalKeyboardKey.bracketRight);
+        expect(
+          corner(tester, 1),
+          offsetMoreOrLessEquals(middle(tester), epsilon: 1),
+        );
+        await press(tester, LogicalKeyboardKey.bracketLeft);
+        expect(
+          corner(tester, 3),
+          offsetMoreOrLessEquals(middle(tester), epsilon: 1),
+        );
+        await press(tester, LogicalKeyboardKey.bracketRight);
+
+        await press(tester, LogicalKeyboardKey.arrowLeft);
+        expect(
+          corner(tester, 1),
+          offsetMoreOrLessEquals(
+            middle(tester) + const Offset(64, 0),
+            epsilon: 1,
+          ),
+        );
+        await press(tester, LogicalKeyboardKey.keyM);
+        expect(
+          corner(tester, 1),
+          offsetMoreOrLessEquals(middle(tester), epsilon: 1),
+        );
+
+        await press(tester, LogicalKeyboardKey.delete);
+        expect(find.bySemanticsLabel('Corner 3'), findsNothing);
+      });
+
+      testPage('Space straight after a step puts the corner where it ends', (
+        tester,
+      ) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?paddock=$houseYards&draw=1',
+          width: 1300,
+        );
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump(const Duration(milliseconds: 20));
+        await press(tester, LogicalKeyboardKey.space);
+
+        expect(
+          corner(tester, 1),
+          offsetMoreOrLessEquals(middle(tester), epsilon: 1),
+        );
+      });
+
+      testPage('a click puts the crosshair away', (tester) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?paddock=$houseYards&draw=1',
+          width: 1300,
+        );
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(find.byType(AimLayer), findsOneWidget);
+        expect(find.textContaining('Space adds a corner'), findsOneWidget);
+
+        await tapAt(tester, clear[0]);
+        expect(find.byType(AimLayer), findsNothing);
+        expect(find.textContaining('Space adds a corner'), findsNothing);
+      });
+
+      testPage('Space measures from the crosshair', (tester) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map',
+          width: 1300,
+        );
+        await tester.tap(find.byTooltip('Measure'));
+        await drain(tester);
+        expect(find.text('Tap the map to measure'), findsOneWidget);
+
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(
+          find.text('Press Space to measure from the crosshair'),
+          findsOneWidget,
+        );
+        await press(tester, LogicalKeyboardKey.space);
+        expect(
+          find.text('Move the map, and press Space again'),
+          findsOneWidget,
+        );
+        await press(tester, LogicalKeyboardKey.arrowRight);
+        await press(tester, LogicalKeyboardKey.space);
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is Text && RegExp(r'^[\d.]+ k?m$').hasMatch(w.data ?? ''),
+          ),
+          findsWidgets,
+        );
       });
 
       testPage('the keys name themselves on the buttons', (tester) async {

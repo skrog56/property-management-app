@@ -24,6 +24,7 @@ import 'camera_glide.dart';
 import 'colour_by.dart';
 import 'farm_map.dart';
 import 'import_dialog.dart';
+import 'keyboard_in_use.dart';
 import 'locator.dart';
 import 'map_palette.dart';
 import 'map_panel.dart';
@@ -98,8 +99,19 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   static const _sheetHeading = 116.0, _sheetDetails = 224.0;
   static const _sheetDrawing = 300.0;
 
-  /// Holds the keys that draw, while drawing.
-  final _drawKeys = FocusNode(debugLabel: 'Drawing');
+  /// Above the whole page, for the keys that end or undo drawing from
+  /// anywhere on it.
+  final _drawKeys = FocusNode(
+    debugLabel: 'Drawing',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  /// The map's own, which its keys need.
+  final _mapKeys = FocusNode(debugLabel: 'Map');
+
+  /// Shows the crosshair and the map's focus.
+  final _keyboard = KeyboardInUse();
 
   /// Each label's size, as the shapes' style draws it.
   final _measured = <(String, TextStyle), Size>{};
@@ -231,6 +243,8 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     _draft?.dispose();
     _measure?.dispose();
     _drawKeys.dispose();
+    _mapKeys.dispose();
+    _keyboard.dispose();
     _detailsSheet.dispose();
     _drawSheet.dispose();
     _glide.dispose();
@@ -406,7 +420,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     };
     if (_draft != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _draft != null) _drawKeys.requestFocus();
+        if (mounted && _draft != null) _mapKeys.requestFocus();
       });
     }
   }
@@ -692,7 +706,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         for (final paddock in map.paddocks) ?paddock.shape,
       ],
     );
-    _drawKeys.requestFocus();
+    _mapKeys.requestFocus();
   }
 
   void _endMeasure() {
@@ -751,6 +765,9 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           width: 20,
           height: 20,
           child: Semantics(
+            // Its own, or it is merged into the map's while the map has the
+            // focus.
+            container: true,
             label: 'You are here',
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -779,9 +796,113 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     );
   }
 
+  /// From [heading] on, so quick presses add up.
+  void _panBy(Offset by) {
+    final heading = _glide.heading;
+    final crs = _camera.camera.crs;
+    _glide.to(
+      crs.offsetToLatLng(
+        crs.latLngToOffset(heading.center, heading.zoom) + by,
+        heading.zoom,
+      ),
+      heading.zoom,
+      instant: _still,
+      duration: const Duration(milliseconds: 150),
+    );
+  }
+
+  /// Brings [at] under the crosshair.
+  void _aimAt(LatLng at) {
+    final heading = _glide.heading;
+    final crs = _camera.camera.crs;
+    _glide.to(
+      crs.offsetToLatLng(
+        crs.latLngToOffset(at, heading.zoom) + Offset(0, _sheetPixels / 2),
+        heading.zoom,
+      ),
+      heading.zoom,
+      instant: _still,
+      duration: const Duration(milliseconds: 250),
+    );
+  }
+
+  /// The map's keys, while it has the focus: the arrows pan it, by a little
+  /// with Shift, and + and − zoom. Drawing or measuring, Space puts a corner
+  /// at the crosshair, [ and ] choose the one before or after and bring it
+  /// there, and M moves the chosen one to it.
+  bool _mapKey(KeyEvent event) {
+    if (event is KeyUpEvent) return false;
+    final keys = HardwareKeyboard.instance;
+    if (keys.isControlPressed || keys.isMetaPressed || keys.isAltPressed) {
+      return false;
+    }
+    final key = event.logicalKey;
+    final step = keys.isShiftPressed ? 4.0 : 64.0;
+    final pan = switch (key) {
+      LogicalKeyboardKey.arrowLeft => Offset(-step, 0),
+      LogicalKeyboardKey.arrowRight => Offset(step, 0),
+      LogicalKeyboardKey.arrowUp => Offset(0, -step),
+      LogicalKeyboardKey.arrowDown => Offset(0, step),
+      _ => null,
+    };
+    if (pan != null) {
+      _panBy(pan);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.equal ||
+        key == LogicalKeyboardKey.add ||
+        key == LogicalKeyboardKey.numpadAdd) {
+      _zoomBy(1);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract) {
+      _zoomBy(-1);
+      return true;
+    }
+
+    final editing = _editing;
+    if (editing == null || event is KeyRepeatEvent) return false;
+    // Where a step still gliding will leave it, so a quick Space lands
+    // where the crosshair is going.
+    final heading = _glide.heading;
+    final camera = _camera.camera.withPosition(
+      center: heading.center,
+      zoom: heading.zoom,
+    );
+    LatLng aimed() => snapToGuides(
+      editing.guides,
+      aimOf(camera, inset: _sheetPixels),
+      camera,
+    );
+    final count = editing.corners.length;
+    final chosen = editing.selected;
+    switch (key) {
+      case LogicalKeyboardKey.space:
+        editing.add(aimed());
+      case LogicalKeyboardKey.bracketLeft || LogicalKeyboardKey.bracketRight
+          when count > 0:
+        final next = key == LogicalKeyboardKey.bracketRight
+            ? (chosen == null ? 0 : (chosen + 1) % count)
+            : (chosen == null ? count - 1 : (chosen - 1 + count) % count);
+        editing.select(next);
+        _aimAt(editing.corners[next]);
+      case LogicalKeyboardKey.keyM when chosen != null:
+        editing
+          ..startMove(chosen)
+          ..move(chosen, aimed());
+      default:
+        return false;
+    }
+    return true;
+  }
+
   /// Esc, Enter, Delete and undo while drawing, and all but Enter while
   /// measuring.
   KeyEventResult _drawKey(FocusNode node, KeyEvent event) {
+    if (_mapKeys.hasPrimaryFocus && _mapKey(event)) {
+      return KeyEventResult.handled;
+    }
     final draft = _drawing ? _draft : null;
     final editing = draft ?? _measure;
     if (editing == null &&
@@ -811,7 +932,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       return KeyEventResult.handled;
     }
     // Enter and Delete belong to a button that has the focus.
-    if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
+    if (!_mapKeys.hasPrimaryFocus) return KeyEventResult.ignored;
     if (draft != null &&
         (key == LogicalKeyboardKey.enter ||
             key == LogicalKeyboardKey.numpadEnter)) {
@@ -880,6 +1001,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
 
         final keyed = Focus(
           focusNode: _drawKeys,
+          includeSemantics: false,
           onKeyEvent: _drawKey,
           child: page,
         );
@@ -997,9 +1119,10 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                 children: [
                   if (measure != null)
                     ListenableBuilder(
-                      listenable: measure,
+                      listenable: Listenable.merge([measure, _keyboard]),
                       builder: (context, _) => MeasurePanel(
                         draft: measure,
+                        keyboard: _keyboard.value,
                         area: _measureArea,
                         unit: _repository!.settings.areaUnit,
                         onArea: (area) => setState(() => _measureArea = area),
@@ -1108,6 +1231,34 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
               ),
             ),
           ),
+        // The map's focus, inside drawing's frame.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([_mapKeys, _keyboard]),
+              builder: (context, _) =>
+                  _mapKeys.hasPrimaryFocus && _keyboard.value
+                  ? Padding(
+                      key: const ValueKey('map focus'),
+                      padding: EdgeInsets.all(draft != null ? 4 : 0),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: colors.primary, width: 3),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(3),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: colors.onPrimary),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ),
       ],
     );
 
@@ -1115,6 +1266,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     if (draft != null) {
       details = DrawPanel(
         draft: draft,
+        keyboard: _keyboard,
         title: newProperty
             ? 'New property'
             : fresh
@@ -1329,6 +1481,12 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                     ~InteractiveFlag.rotate &
                     ~InteractiveFlag.doubleTapZoom &
                     ~InteractiveFlag.doubleTapDragZoom,
+          // Its node, for the page's keys, which step rather than glide.
+          keyboardOptions: KeyboardOptions(
+            enableArrowKeysPanning: false,
+            performLeapTriggerDuration: null,
+            focusNode: _mapKeys,
+          ),
         ),
         onTap: (_, at) {
           final editing = _editing;
@@ -1420,7 +1578,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                 ),
               ],
             ),
-        if (editing != null)
+        if (editing != null) ...[
           Positioned.fill(
             child: ListenableBuilder(
               listenable: editing,
@@ -1434,8 +1592,25 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                 ),
               ),
             ),
-          )
-        else
+          ),
+          ListenableBuilder(
+            listenable: Listenable.merge([
+              editing,
+              _mapKeys,
+              _keyboard,
+              if (_sheeted) _sheet,
+            ]),
+            builder: (context, _) => _mapKeys.hasPrimaryFocus && _keyboard.value
+                ? AimLayer(
+                    draft: editing,
+                    colors: theme.colorScheme,
+                    base: base,
+                    closed: draft != null || _measureArea,
+                    inset: _sheetPixels,
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ] else
           MarkerLayer(
             markers: [
               for (final property in map.properties)
@@ -1525,7 +1700,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     if (editing == null) return flutterMap;
     return Listener(
       // Back to the map's keys from a button that took them.
-      onPointerDown: (_) => _drawKeys.requestFocus(),
+      onPointerDown: (_) => _mapKeys.requestFocus(),
       child: MouseRegion(cursor: SystemMouseCursors.precise, child: flutterMap),
     );
   }

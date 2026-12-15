@@ -7,6 +7,46 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — Drawing from a keyboard
+
+The biggest gap the keyboard review found was that a corner could be placed
+only with a pointer. Now a crosshair stands in the middle of the map, or of the
+part a sheet leaves showing: the arrows move the map under it, Space adds a
+corner there, [ and ] choose the corner before or after and bring it under the
+crosshair, and M moves the chosen one to it. Measure takes Space the same way.
+Dashes show the edges a corner would make, and a ring shows where it would
+snap.
+
+The handles were going to become focusable, with the arrows nudging the chosen
+one. Rejected: a property with forty corners would put forty Tab stops between
+the map and *Save*. Choosing with [ and ] keeps the map a single Tab stop, and M
+moves a corner without needing a way to move each one separately.
+
+flutter_map's own arrow panning glides while a key is held. That's good for
+travelling but can't place a corner to a metre, and its focus node sat where the
+page couldn't draw a ring around it. The map now gives flutter_map a node of
+its own, `_mapKeys`, with panning off, and steps the camera itself: 64 px, or 4
+with Shift, through `CameraGlide` from where it is heading, as zoom does. Space
+aims from the heading too, or a quick Space lands short of a step still gliding.
+`_drawKeys` above the page no longer takes the focus; it only hears Esc and
+Ctrl+Z from wherever the focus is.
+
+`KeyboardInUse` decides when the crosshair and ring show. Flutter's own
+`highlightMode` counts a mouse as a keyboard, so it listens to the hardware
+keyboard and the pointer router itself: a key turns it on, a press turns it off.
+
+Two surprises came from giving the map the focus. A `Focus` adds a semantics
+node, and once the map's node was focused, every corner's label merged into it.
+A screen reader would have heard the map as one blob, and
+`find.bySemanticsLabel('Corner 1')` found the whole map, so every test that
+measured a corner by it measured the map's middle and passed anyway. Corner
+handles and *You are here* are containers now, and `_drawKeys` adds no
+semantics.
+
+Still open from the review: Tab reaching a shape on the map to choose it, the
+hover card for the keyboard, the narrow sheet's grabber and the OpenStreetMap
+credit link. Drawing has only been driven in tests, not by hand in the app.
+
 ## 2026-12-15 — The map from a keyboard
 
 The user asked how keyboard-accessible the map is. Read from the code, not
