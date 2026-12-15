@@ -7,6 +7,24 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — The card and labels follow what a click chooses
+
+The user found the hover card still described the paddock under the pointer
+while the property was what was lit and what a click would choose. The card
+now describes the same shape as the light, so the "Click for …" line, which
+only papered over the mismatch, is gone. The card changes on the click
+itself, as the light does, without the pointer moving.
+
+They also asked that a paddock's label be quieter until it can be chosen.
+`_inReach` mirrors `_tapping`: a paddock is in reach once its property is
+chosen, once any paddock is chosen (a tap keeps to that depth), or where no
+drawn property lies beneath it. Out of reach, its label drops to 45%
+opacity and its shadow to 30%, so names stay readable over imagery but sit
+back. Only the labels change; colour-by fills stay as they are, since they
+carry the legend's meaning whatever is chosen.
+
+---
+
 ## 2026-12-15 — Lighting what a click would choose
 
 The user pointed out that hovering a shape lit nothing on the map; only the
@@ -18,9 +36,8 @@ the lit shape shares an edge with the chosen one the amber is drawn over.
 
 What is lit is what a click chooses, not the shape under the pointer. With
 the property-first order, pointing at a paddock with nothing chosen lights
-the property, which is the honest preview; the card still describes the
-paddock and ends "Click for Riverbend Downs", so the two agree. Pointing at
-what is already chosen lights nothing more.
+the property, which is the honest preview. Pointing at what is already
+chosen lights nothing more.
 
 The lit shape lives in its own notifier, `_lit`, derived from `_hovered`, so
 the layer rebuilds when what is lit changes rather than on every pointer

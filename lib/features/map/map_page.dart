@@ -302,6 +302,15 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     return up[math.min(_chosen is PaddockItem ? 1 : 0, up.length - 1)];
   }
 
+  /// Whether a tap on [paddock] chooses it, as [_tapping] does, rather than
+  /// its property first.
+  bool _inReach(MappedPaddock paddock) => switch (_chosen) {
+    PaddockItem() => true,
+    PropertyItem(:final id) =>
+      id == paddock.property.id || paddock.property.shape == null,
+    null => paddock.property.shape == null,
+  };
+
   /// Chooses [item] from outside the map, so the camera goes to it.
   void _choose(MapItem? item) => _go(item);
 
@@ -971,10 +980,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
               ? const SizedBox.shrink()
               : _HoverCardAt(
                   at: hovered.at,
+                  // What a click would choose, as lit: the property before
+                  // the paddock under the pointer.
                   child: HoverCard(
                     map: map,
-                    item: hovered.item,
-                    click: hovered.next == hovered.item ? null : hovered.next,
+                    item: hovered.next ?? hovered.item,
                   ),
                 ),
         ),
@@ -1164,6 +1174,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
             label: draft == null
                 ? _labelFor(paddock, camera, palette, shading)
                 : null,
+            faint: !_inReach(paddock),
             guide: draft != null,
           ),
     ];
@@ -1463,6 +1474,18 @@ class _Palette {
   final TextStyle scaleStyle;
   final TextStyle labelStyle;
 
+  /// A paddock's label while a tap would choose its property first.
+  late final TextStyle faintLabelStyle = labelStyle.copyWith(
+    color: labelStyle.color!.withValues(alpha: 0.45),
+    shadows: [
+      for (final shadow in labelStyle.shadows!)
+        Shadow(
+          color: shadow.color.withValues(alpha: 0.3),
+          blurRadius: shadow.blurRadius,
+        ),
+    ],
+  );
+
   Polygon<MapItem> property(
     List<LatLng> corners, {
     required MapItem item,
@@ -1499,6 +1522,7 @@ class _Palette {
     required bool chosen,
     required Color? fill,
     required String? label,
+    bool faint = false,
     bool guide = false,
   }) => Polygon(
     points: corners,
@@ -1510,7 +1534,7 @@ class _Palette {
     borderColor: guide ? guideLine : (chosen ? chosenLine : line),
     borderStrokeWidth: guide ? 1.5 : (chosen ? 4 : 2),
     label: guide ? null : label,
-    labelStyle: labelStyle,
+    labelStyle: faint ? faintLabelStyle : labelStyle,
     labelPlacementCalculator: const PolygonLabelPlacementCalculator.polylabel(),
     hitValue: item,
   );

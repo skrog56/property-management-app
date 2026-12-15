@@ -59,17 +59,17 @@ same commit — a deliberate act, never a side effect of another change.
     browser full screen too, and on a phone it hides the status and
     navigation bars. The same control, Esc or Back leaves it, as does
     opening a page from the map.
-  - With a mouse, pointing at a shape shows its head, mobs and area, and
-    lights what a click there would choose: outlined in white over
-    imagery, black over streets, and washed lighter.
+  - With a mouse, pointing at the map lights what a click there would
+    choose, outlined in white over imagery, black over streets, and washed
+    lighter, and shows its head, mobs and area beside the pointer.
   - A tap chooses a property or paddock, outlined in amber, a colour nothing
     else on the map uses, and shows its details: beside the map on a wide
     window. They include a link to its page and *Remove boundary*. A tap
     off every shape clears the choice. A tap inside a property chooses the
     property first and the paddock under it second, so a property its
     paddocks cover edge to edge is still a tap away; once a paddock is
-    chosen, a tap on another takes that paddock straight away. With a
-    mouse, the card says when a click chooses something else.
+    chosen, a tap on another takes that paddock straight away. Until a tap
+    would choose a paddock, its label is faint.
   - **On a narrow window the details are a sheet over the map**, which
     starts tall enough to act on, drags down to its name, property and
     head, or up to the map's whole height, and steps up with a tap on its

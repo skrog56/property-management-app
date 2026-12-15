@@ -244,31 +244,66 @@ void main() {
     });
   }
 
-  testPage('a mouse over what is chosen says what a click reaches', (
+  testPage('the card under the mouse is what a click would choose', (
     tester,
   ) async {
     await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+    final card = find.byType(HoverCard);
+    Finder inCard(String text) =>
+        find.descendant(of: card, matching: find.text(text));
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(onScreen(tester, northFlatMiddle));
     await tester.pump();
-    // The card is the paddock's, but a click takes its property first.
-    expect(find.text('Click for Riverbend Downs'), findsOneWidget);
+    // Over North Flat, a click takes its property first.
+    expect(inCard('PIC QABC1234'), findsOneWidget);
+    expect(inCard('North Flat'), findsNothing);
 
     await mouse.down(onScreen(tester, northFlatMiddle));
     await mouse.up();
     await settle(tester);
     expect(chosenOn(tester), PropertyItem(property));
-    // Now a click takes the card's own paddock, so it says nothing.
-    expect(find.textContaining('Click for'), findsNothing);
+    // The pointer hasn't moved, but the card has.
+    expect(inCard('North Flat'), findsOneWidget);
 
     await mouse.down(onScreen(tester, northFlatMiddle));
     await mouse.up();
     await settle(tester);
     expect(chosenOn(tester), PaddockItem(northFlat));
-    expect(find.text('Click for Riverbend Downs'), findsOneWidget);
+    expect(inCard('PIC QABC1234'), findsOneWidget);
+  });
+
+  testPage('a paddock is labelled faintly until a tap would choose it', (
+    tester,
+  ) async {
+    await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+    double alphaOf(String id) => tester
+        .widget<PolygonLayer<MapItem>>(find.byType(PolygonLayer<MapItem>))
+        .polygons
+        .singleWhere((p) => p.hitValue == PaddockItem(id))
+        .labelStyle
+        .color!
+        .a;
+
+    expect(alphaOf(northFlat), lessThan(1));
+
+    // Its property chosen, its paddocks are a tap away.
+    await tester.tapAt(onScreen(tester, northFlatMiddle));
+    await settle(tester);
+    expect(chosenOn(tester), PropertyItem(property));
+    expect(alphaOf(northFlat), 1);
+    expect(alphaOf(creek), 1);
+
+    // And so is every paddock, once one is chosen.
+    await tester.tapAt(onScreen(tester, northFlatMiddle));
+    await settle(tester);
+    expect(alphaOf(creek), 1);
+
+    await tester.tapAt(offEveryShape(tester));
+    await settle(tester);
+    expect(alphaOf(northFlat), lessThan(1));
   });
 
   testPage('a mouse lights what a click would choose', (tester) async {
@@ -426,7 +461,13 @@ void main() {
   });
 
   testPage('a mouse over a paddock shows what it holds', (tester) async {
-    await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+    // With its property chosen, so a click there would choose the paddock.
+    await pumpRouted(
+      tester,
+      repository: repo,
+      location: '/map?property=$property',
+      width: 1300,
+    );
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
