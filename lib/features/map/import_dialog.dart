@@ -168,10 +168,101 @@ class _ImportDialogState extends State<ImportDialog> {
   Future<void> _import() async {
     final file = _file!;
     final property = _property!;
+    // Each shape as it will be saved, once trimmed to fit.
+    final shapes = [for (final shape in file.shapes) shape.boundary];
+    final otherProperties = [
+      for (final other in widget.map.properties)
+        if (other.id != property.id)
+          if (other.shape case final shape?) (other.name, shape),
+    ];
+
+    // A paddock keeps clear of those drawn already that stay, and of those
+    // before it in the file.
+    final replaced = {
+      for (final t in _targets)
+        if (t case _ToPaddock(:final id)) id,
+    };
+    final kept = [
+      for (final paddock in property.paddocks)
+        if (!replaced.contains(paddock.id))
+          if (paddock.shape case final shape?) (paddock.name, shape),
+    ];
+    final trims = <(int, String, List<String>, Boundary?)>[];
+    for (final (i, t) in _targets.indexed) {
+      if (t is! _ToPaddock && t is! _ToNew) continue;
+      final name = switch (t) {
+        _ToPaddock(:final id) => widget.map.paddock(id)!.name,
+        _ => file.shapes[i].name,
+      };
+      final over = [
+        for (final (other, shape) in kept)
+          if (shapes[i].partsInside(shape).isNotEmpty) (other, shape),
+      ];
+      if (over.isNotEmpty) {
+        final trimmed = shapes[i].trimmedBy([for (final (_, s) in over) s]);
+        trims.add((i, name, [for (final (n, _) in over) n], trimmed));
+        if (trimmed != null) shapes[i] = trimmed;
+      }
+      kept.add((name, shapes[i]));
+    }
+    if (trims.isNotEmpty) {
+      final one = trims.length == 1;
+      final names = listed([for (final (_, name, _, _) in trims) name]);
+      final trim = await showFormDialog<bool>(
+        context,
+        builder: (_) => WidenDialog(
+          title: one
+              ? 'Part of $names overlaps ${listed(trims.single.$3)}'
+              : 'Some of the paddocks overlap',
+          message: one
+              ? 'Paddocks don’t overlap. Trim it back to the edge of '
+                    '${listed(trims.single.$3)}, or go back and choose '
+                    'differently.'
+              : 'Paddocks don’t overlap. Trim $names back to the edges of '
+                    'what each overlaps, or go back and choose differently.',
+          widenLabel: 'Trim to fit',
+          backLabel: 'Go back',
+          cannot: switch (trims.where((t) => t.$4 == null).firstOrNull) {
+            (_, final name, _, _) => 'Trimming would leave $name in pieces',
+            null => null,
+          },
+        ),
+      );
+      if (trim != true || !mounted) return;
+    }
+
     var boundary = [
       for (final (i, t) in _targets.indexed)
-        if (t is _ToProperty) file.shapes[i].boundary,
+        if (t is _ToProperty) shapes[i],
     ].firstOrNull;
+
+    // A property keeps clear of the others.
+    if (boundary != null) {
+      final over = [
+        for (final other in otherProperties)
+          if (boundary.partsInside(other.$2).isNotEmpty) other,
+      ];
+      if (over.isNotEmpty) {
+        final names = listed([for (final (name, _) in over) name]);
+        final trimmed = boundary.trimmedBy([for (final (_, s) in over) s]);
+        final trim = await showFormDialog<bool>(
+          context,
+          builder: (_) => WidenDialog(
+            title: 'Part of ${property.name} overlaps $names',
+            message:
+                'Properties don’t overlap. Trim its boundary back to the '
+                'edge of $names, or go back and choose differently.',
+            widenLabel: 'Trim to fit',
+            backLabel: 'Go back',
+            cannot: trimmed == null
+                ? 'Trimming would leave it in pieces'
+                : null,
+          ),
+        );
+        if (trim != true || trimmed == null || !mounted) return;
+        boundary = trimmed;
+      }
+    }
 
     // Every paddock as it will be drawn, which must lie within the property.
     final drawn = <String, (String, Boundary)>{
@@ -179,12 +270,12 @@ class _ImportDialogState extends State<ImportDialog> {
         if (paddock.shape case final shape?) paddock.id: (paddock.name, shape),
       for (final (i, t) in _targets.indexed)
         if (t case _ToPaddock(:final id))
-          id: (widget.map.paddock(id)!.name, file.shapes[i].boundary),
+          id: (widget.map.paddock(id)!.name, shapes[i]),
     };
     final outlines = [
       ...drawn.values,
       for (final (i, t) in _targets.indexed)
-        if (t is _ToNew) (file.shapes[i].name, file.shapes[i].boundary),
+        if (t is _ToNew) (file.shapes[i].name, shapes[i]),
     ];
     if (boundary ?? property.shape case final around?) {
       final out = [
@@ -193,6 +284,9 @@ class _ImportDialogState extends State<ImportDialog> {
       ];
       if (out.isNotEmpty) {
         final widened = around.takingIn([for (final (_, shape) in out) shape]);
+        final over = widened == null
+            ? const <String>[]
+            : overlapped(widened, otherProperties);
         final names = listed([for (final (name, _) in out) name]);
         final widen = await showFormDialog<bool>(
           context,
@@ -208,10 +302,14 @@ class _ImportDialogState extends State<ImportDialog> {
                 ? out.length == 1
                       ? '$names doesn’t meet ${property.name}’s boundary'
                       : 'Not all of them meet ${property.name}’s boundary'
+                : over.isNotEmpty
+                ? 'Widening it would overlap ${listed(over)}'
                 : null,
           ),
         );
-        if (widen != true || widened == null || !mounted) return;
+        if (widen != true || widened == null || over.isNotEmpty || !mounted) {
+          return;
+        }
         boundary = widened;
       }
     }
@@ -222,11 +320,11 @@ class _ImportDialogState extends State<ImportDialog> {
       property: boundary,
       paddocks: {
         for (final (i, t) in _targets.indexed)
-          if (t case _ToPaddock(:final id)) id: file.shapes[i].boundary,
+          if (t case _ToPaddock(:final id)) id: shapes[i],
       },
       newPaddocks: [
         for (final (i, t) in _targets.indexed)
-          if (t is _ToNew) (file.shapes[i].name, file.shapes[i].boundary),
+          if (t is _ToNew) (file.shapes[i].name, shapes[i]),
       ],
     );
     if (mounted) Navigator.of(context).pop(property.id);

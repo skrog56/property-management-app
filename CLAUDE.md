@@ -366,9 +366,13 @@ checks them until they are redrawn.
 **A drawn paddock doesn't overlap its neighbours.** Drawing one, new or
 redrawn, checks it with `partsInside` against the property's other drawn
 paddocks and offers `trimmedBy`, cut back to their edges, before the
-property check, with the same 5 cm. Importing doesn't check this yet.
-A new property is checked and trimmed the same way against the other
-properties; redrawing a property isn't, yet.
+property check, with the same 5 cm. Importing checks the same, each
+paddock in the file against those drawn that stay and those before it.
+
+**A drawn property doesn't overlap other properties.** Drawing one, new
+or redrawn, and importing its boundary trim it the same way, before its
+paddocks are checked, and widening a property to take in a paddock is
+refused where it would overlap another (`overlapped`).
 
 **Tags turned off hide only the ways in**: the Tags destination, Home's tile,
 an intake's tag field and a mob's *Add tags*. Anything that shows tags already

@@ -7,6 +7,37 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — No overlaps from redrawing a property or importing
+
+The user asked for the overlap check to reach the two places left out of
+the last change: redrawing a property, and importing.
+
+A redrawn property now has the other properties as its draft's
+`neighbours`, so an overlap is red while drawing, and Save offers the trim
+first. Its paddocks are then checked against the trimmed boundary rather
+than the drawn one, since a trim can leave one out that the drawing took
+in.
+
+That raised a hole in the existing widening: a property widened to take
+in a paddock, drawn or imported, could be pushed over its neighbour.
+Rather than chase it in a loop of trims and widenings, a widening that
+would overlap another property is refused, with the reason in the
+dialog. The user then redraws, which is where the conflict has to be
+settled anyway.
+
+Importing checks paddocks against the property's drawn paddocks that
+stay (not those a shape in the file replaces) and against the file's own
+shapes before them. File order decides which of two overlapping shapes
+gives way: the later one. A shape going to the property's boundary is
+trimmed off the other properties, then the paddocks are checked against
+it. Each kind of overlap gets one dialog, *Trim to fit* or *Go back*, and
+if any shape would be left in pieces it can't be trimmed.
+
+One slip on the way: with a property chosen for a new paddock, the
+drawing panel took the new rule for a redrawn property and looked up
+other properties' names for a paddock's neighbours, which threw. The
+existing test *names nothing until it fits* caught it.
+
 ## 2026-12-15 — A new property is trimmed off the properties it overlaps
 
 This settles the question left open when new properties arrived: the user

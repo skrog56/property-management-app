@@ -371,7 +371,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     _draft = switch ((_drawn, _chosen)) {
       (MapDraw.newProperty, null) => BoundaryDraft(
         const [],
-        neighbours: [for (final other in map.properties) ?other.shape],
+        neighbours: [for (final (_, shape) in _otherProperties(map)) shape],
       ),
       (MapDraw.newPaddock, PropertyItem(:final id)) => switch (map.property(
         id,
@@ -395,9 +395,8 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         final property? => BoundaryDraft(
           property.shape?.corners ?? const [],
           holds: [for (final paddock in _held(property)) paddock.shape!],
-          nearby: [
-            for (final other in map.properties)
-              if (other.id != id) ?other.shape,
+          neighbours: [
+            for (final (_, shape) in _otherProperties(map, id)) shape,
           ],
         ),
         null => null,
@@ -455,10 +454,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           drawn,
           name: 'the new property',
           kind: 'Properties',
-          neighbours: [
-            for (final other in map.properties)
-              if (other.shape case final shape?) (other.name, shape),
-          ],
+          neighbours: _otherProperties(map),
         );
         if (trimmed == null || !mounted) return;
         final name = await promptForName(
@@ -520,18 +516,31 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           paddocks: {id: fitted.boundary},
         );
       case (_, PropertyItem(:final id)):
-        final strays = draft.strays;
-        if (strays.held.isEmpty) {
-          write = () => repository.setPropertyBoundary(id, drawn);
+        final others = _otherProperties(map, id);
+        final trimmed = await _trimOff(
+          drawn,
+          name: map.property(id)?.name ?? 'it',
+          kind: 'Properties',
+          neighbours: others,
+        );
+        if (trimmed == null || !mounted) return;
+        // Its paddocks as trimmed, which may leave out more than was drawn.
+        final out = [
+          for (final paddock in _held(map.property(id)))
+            if (paddock.shape!.partsOutside(trimmed).isNotEmpty) paddock,
+        ];
+        if (out.isEmpty) {
+          write = () => repository.setPropertyBoundary(id, trimmed);
           break;
         }
-        final held = _held(map.property(id));
-        final out = [for (final i in strays.held) held[i]];
         final names = listed([for (final paddock in out) paddock.name]);
         final one = out.length == 1;
-        final widened = drawn.takingIn([
+        final widened = trimmed.takingIn([
           for (final paddock in out) paddock.shape!,
         ]);
+        final over = widened == null
+            ? const <String>[]
+            : overlapped(widened, others);
         final widen = await showFormDialog<bool>(
           context,
           builder: (_) => WidenDialog(
@@ -544,10 +553,13 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                 ? one
                       ? '$names doesn’t meet it'
                       : 'Not all of them meet it'
+                : over.isNotEmpty
+                ? 'Taking ${one ? 'it' : 'them'} in would overlap '
+                      '${listed(over)}'
                 : null,
           ),
         );
-        if (widen != true || widened == null) return;
+        if (widen != true || widened == null || over.isNotEmpty) return;
         write = () => repository.setPropertyBoundary(id, widened);
       case _:
         return;
@@ -581,6 +593,13 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       return (boundary: boundary, widened: null);
     }
     final widened = shape.takingIn([boundary]);
+    final over = switch ((widened, _latest)) {
+      (final widened?, final map?) => overlapped(
+        widened,
+        _otherProperties(map, property.id),
+      ),
+      _ => const <String>[],
+    };
     final widen = await showFormDialog<bool>(
       context,
       builder: (_) => WidenDialog(
@@ -592,12 +611,22 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         widenLabel: 'Widen property',
         cannot: widened == null
             ? 'It doesn’t meet ${property.name}’s boundary'
+            : over.isNotEmpty
+            ? 'Widening it would overlap ${listed(over)}'
             : null,
       ),
     );
-    if (widen != true || widened == null) return null;
+    if (widen != true || widened == null || over.isNotEmpty) return null;
     return (boundary: boundary, widened: widened);
   }
+
+  /// Every drawn property but [id]'s, by name, as a property being drawn
+  /// must keep clear of.
+  List<(String, Boundary)> _otherProperties(FarmMap map, [String? id]) => [
+    for (final other in map.properties)
+      if (other.id != id)
+        if (other.shape case final shape?) (other.name, shape),
+  ];
 
   /// [drawn] clear of the [neighbours] it overlaps, trimmed back to their
   /// edges if asked, or as it is if it overlaps none. Null to keep drawing.
@@ -615,6 +644,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     if (over.isEmpty) return drawn;
     final names = listed([for (final (name, _) in over) name]);
     final trimmed = drawn.trimmedBy([for (final (_, shape) in over) shape]);
+
     final trim = await showFormDialog<bool>(
       context,
       builder: (_) => WidenDialog(
@@ -1107,10 +1137,10 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         hectaresNow: paddock?.row.hectares,
         within: fresh ? property?.name : paddock?.property.name,
         held: fresh ? const [] : [for (final k in _held(property)) k.name],
-        neighbours: newProperty
+        neighbours: newProperty || (property != null && !fresh)
             ? [
-                for (final other in map.properties)
-                  if (other.shape != null) other.name,
+                for (final (name, _) in _otherProperties(map, property?.id))
+                  name,
               ]
             : [
                 for (final k in switch (paddock) {

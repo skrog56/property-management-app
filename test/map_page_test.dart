@@ -2311,6 +2311,111 @@ void main() {
       });
     });
 
+    group('Properties keep clear of each other', () {
+      Future<String> glenmore(Boundary shape) async {
+        final id = await repo.createProperty('Glenmore');
+        await repo.setPropertyBoundary(id, shape);
+        return id;
+      }
+
+      Future<void> redraw(WidgetTester tester) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?property=$property&draw=1',
+          width: 1300,
+        );
+        await tester.tap(find.text('Save'));
+        await settle(tester);
+      }
+
+      Future<Boundary> riverbend() async =>
+          (await repo.properties()).singleWhere((p) => p.id == property).shape!;
+
+      testPage('a property redrawn over another is trimmed if asked', (
+        tester,
+      ) async {
+        // Over the south-east quarter, which no paddock covers.
+        final other = await glenmore(_rectangle(0, 0.015, 0.01, 0.01));
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?property=$property&draw=1',
+          width: 1300,
+        );
+        expect(find.text('It overlaps Glenmore'), findsOneWidget);
+
+        await tester.tap(find.text('Save'));
+        await settle(tester);
+        expect(
+          find.text('Part of Riverbend Downs overlaps Glenmore'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Trim to fit'));
+        await settle(tester);
+
+        final trimmed = await riverbend();
+        final others = (await repo.properties()).singleWhere(
+          (p) => p.id == other,
+        );
+        expect(trimmed.partsInside(others.shape!), isEmpty);
+        expect(find.text('Drawing Riverbend Downs'), findsNothing);
+      });
+
+      testPage('trimmed off a paddock, it isn\'t widened over another', (
+        tester,
+      ) async {
+        // Over part of Creek.
+        await glenmore(_rectangle(0, 0.005, 0.005, 0.01));
+        final before = await riverbend();
+        await redraw(tester);
+        await tester.tap(find.text('Trim to fit'));
+        await settle(tester);
+
+        expect(find.text('It leaves out part of Creek'), findsOneWidget);
+        expect(
+          find.text('Taking it in would overlap Glenmore'),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Take it in'),
+              )
+              .onPressed,
+          isNull,
+        );
+        expect((await riverbend()).corners, before.corners);
+      });
+
+      testPage('a property isn\'t widened over another for a paddock', (
+        tester,
+      ) async {
+        await glenmore(_rectangle(0, 0.021, 0.02, 0.01));
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?property=$property&draw=new',
+          width: 1300,
+        );
+        for (final corner in const [
+          LatLng(_south + 0.004, _west + 0.016),
+          LatLng(_south + 0.004, _west + 0.0225),
+          LatLng(_south + 0.010, _west + 0.021),
+        ]) {
+          await tapAt(tester, corner);
+        }
+        await tester.tap(find.text('Save'));
+        await settle(tester);
+
+        expect(
+          find.text('Part of the new paddock is outside Riverbend Downs'),
+          findsOneWidget,
+        );
+        expect(find.text('Widening it would overlap Glenmore'), findsOneWidget);
+      });
+    });
+
     group('Add', () {
       List<String> menu(WidgetTester tester) => [
         for (final item in tester.widgetList<MenuItemButton>(

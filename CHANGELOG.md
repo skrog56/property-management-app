@@ -145,6 +145,10 @@ same commit — a deliberate act, never a side effect of another change.
     paddock over its neighbour shows in red, and saving it offers to trim
     it back to the neighbour's edge or keep drawing. One that trimming
     would cut in two, or leave around a hole, can't be trimmed.
+  - **Properties don't overlap either.** A property drawn new or redrawn
+    over another shows the overlap in red, and saving offers the same trim.
+    A property is never widened over another to take in a paddock: that
+    widening is refused, saying which property it would overlap.
   - **A paddock's area comes from its boundary**: saving one sets the area,
     and says beforehand what it will be. A property's area is its boundary's.
   - Cancel, back or a crumb asks before discarding what is drawn.
@@ -176,6 +180,9 @@ same commit — a deliberate act, never a side effect of another change.
     left out, and counted.
   - A paddock in the file that would lie past the property's boundary asks
     first, to widen the property or go back.
+  - A paddock in the file that overlaps one already drawn, or one before it
+    in the file, and a property boundary that overlaps another property,
+    ask first, to trim them back to those edges or go back.
   - Everything chosen is written together, and the map fits the property.
 - **Export.** Settings has two tabs, *Settings* and *Data*, and *Data*
   saves the farm's records as a PDF report, an Excel workbook, CSV or a JSON
@@ -386,6 +393,9 @@ same commit — a deliberate act, never a side effect of another change.
   notarization, store accounts, packaging, and what CI would need to become a
   release pipeline. Documents the gap rather than closing it: nothing about
   deployment is configured.
+- **Web loading screen.** The web app shows its name and a spinner, in the
+  app's colours and the system's light or dark, while it loads, rather than a
+  blank white page until it is ready.
 
 ### Changed
 

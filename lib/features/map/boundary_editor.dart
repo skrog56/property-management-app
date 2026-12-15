@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../data/app_settings.dart';
 import '../../data/boundary.dart';
+import '../../data/boundary_fit.dart';
 import '../../shell/form_dialog.dart';
 import 'boundary_draft.dart';
 import 'map_tiles.dart';
@@ -448,6 +449,15 @@ String? draftBlocker(BoundaryDraft draft) => switch (draft.fault) {
   RingFault.edgesCross => 'Two of its edges cross',
   null => null,
 };
+
+/// The names of the [others] that [boundary] overlaps.
+List<String> overlapped(
+  Boundary boundary,
+  List<(String name, Boundary shape)> others,
+) => [
+  for (final (name, shape) in others)
+    if (boundary.partsInside(shape).isNotEmpty) name,
+];
 
 /// "A", "A and B", "A, B and C".
 String listed(List<String> names) => switch (names) {

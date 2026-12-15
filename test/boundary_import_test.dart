@@ -357,6 +357,105 @@ void main() {
       expect(drawn.liesWithin(widened), isTrue);
     });
 
+    /// [geo] as a boundary, from GeoJSON positions.
+    Boundary shapeOf(List<List<double>> geo) =>
+        Boundary(geo.map((p) => LatLng(p[1], p[0])));
+
+    testPage('a paddock over one drawn is trimmed off it if asked', (
+      tester,
+    ) async {
+      final creek = shapeOf(_square(148.60, -26.66));
+      final creekId = (await paddocks())
+          .singleWhere((p) => p.name == 'Creek')
+          .id;
+      await repo.setPaddockBoundary(creekId, creek);
+      await open(
+        tester,
+        _json(_feature('Dam Paddock', _polygon([_square(148.605, -26.66)]))),
+      );
+      await chooseProperty(tester);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Import'));
+      await settle(tester);
+      expect(find.text('Part of Dam Paddock overlaps Creek'), findsOneWidget);
+      await tester.tap(find.text('Go back'));
+      await settle(tester);
+      expect(
+        (await paddocks()).map((p) => p.name),
+        isNot(contains('Dam Paddock')),
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Import'));
+      await settle(tester);
+      await tester.tap(find.text('Trim to fit'));
+      await settle(tester);
+
+      final dam = (await paddocks()).singleWhere(
+        (p) => p.name == 'Dam Paddock',
+      );
+      expect(dam.shape!.partsInside(creek), isEmpty);
+      expect(dam.hectares, closeTo(55, 2));
+    });
+
+    testPage('of two shapes that overlap, the later is trimmed', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        _json({
+          'type': 'FeatureCollection',
+          'features': [
+            _feature('Dam Paddock', _polygon([_square(148.60, -26.66)])),
+            _feature('Lane', _polygon([_square(148.605, -26.66)])),
+          ],
+        }),
+      );
+      await chooseProperty(tester);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Import'));
+      await settle(tester);
+      expect(find.text('Part of Lane overlaps Dam Paddock'), findsOneWidget);
+      await tester.tap(find.text('Trim to fit'));
+      await settle(tester);
+
+      final after = await paddocks();
+      final dam = after.singleWhere((p) => p.name == 'Dam Paddock').shape!;
+      final lane = after.singleWhere((p) => p.name == 'Lane').shape!;
+      expect(dam.hectares, closeTo(110, 2));
+      expect(lane.partsInside(dam), isEmpty);
+    });
+
+    testPage('a property over another is trimmed off it if asked', (
+      tester,
+    ) async {
+      final glenmore = shapeOf(_square(148.61, -26.66, 0.02));
+      await repo.setPropertyBoundary(
+        await repo.createProperty('Glenmore'),
+        glenmore,
+      );
+      await open(
+        tester,
+        _json(
+          _feature('Riverbend Downs', _polygon([_square(148.6, -26.66, 0.02)])),
+        ),
+      );
+      await chooseProperty(tester);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Import'));
+      await settle(tester);
+      expect(
+        find.text('Part of Riverbend Downs overlaps Glenmore'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Trim to fit'));
+      await settle(tester);
+
+      final riverbend = (await repo.properties())
+          .singleWhere((p) => p.id == property)
+          .shape!;
+      expect(riverbend.partsInside(glenmore), isEmpty);
+    });
+
     testPage('says what is wrong with a file it cannot read', (tester) async {
       await open(tester, utf8.encode('North Flat, 120 ha'));
 
