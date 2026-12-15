@@ -306,6 +306,82 @@ void main() {
     expect(alphaOf(northFlat), lessThan(1));
   });
 
+  group('A double tap', () {
+    MapCamera camera(WidgetTester tester) =>
+        MapCamera.of(tester.element(find.byType(PolygonLayer<MapItem>)));
+
+    Future<void> doubleTapAt(WidgetTester tester, LatLng at) async {
+      await tester.tapAt(onScreen(tester, at));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(onScreen(tester, at));
+      await settle(tester);
+    }
+
+    testPage('keeps what its first tap chose, and goes to it', (tester) async {
+      // North Flat chosen and filling the map, so its property runs off it.
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 1300,
+      );
+      expect(
+        camera(tester).visibleBounds.contains(LatLng(_south, _west)),
+        isFalse,
+      );
+
+      // A tap there would choose the property, so the double tap does.
+      await doubleTapAt(tester, northFlatMiddle);
+      expect(chosenOn(tester), PropertyItem(property));
+      final seen = camera(tester).visibleBounds;
+      for (final corner in _rectangle(0, 0, 0.02, 0.02).corners) {
+        expect(seen.contains(corner), isTrue);
+      }
+      final propertyZoom = camera(tester).zoom;
+      expect(camera(tester).center.latitude, closeTo(_south + 0.01, 1e-3));
+
+      // Now a tap there would choose the paddock under it.
+      await doubleTapAt(tester, creekMiddle);
+      expect(chosenOn(tester), PaddockItem(creek));
+      expect(camera(tester).center.latitude, closeTo(_south + 0.005, 1e-3));
+      expect(camera(tester).center.longitude, closeTo(_west + 0.005, 1e-3));
+      expect(camera(tester).zoom, greaterThan(propertyZoom));
+    });
+
+    testPage('two taps apart still go a layer at a time, where they are', (
+      tester,
+    ) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+      final before = camera(tester);
+
+      await tester.tapAt(onScreen(tester, creekMiddle));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tapAt(onScreen(tester, creekMiddle));
+      await settle(tester);
+
+      expect(chosenOn(tester), PaddockItem(creek));
+      expect(camera(tester).center, before.center);
+      expect(camera(tester).zoom, before.zoom);
+    });
+
+    testPage('on the property name goes to the property', (tester) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 1300,
+      );
+      final label = find.textContaining('Riverbend Downs').first;
+      await tester.tap(label);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(label);
+      await settle(tester);
+
+      expect(chosenOn(tester), PropertyItem(property));
+      expect(camera(tester).center.latitude, closeTo(_south + 0.01, 1e-3));
+    });
+  });
+
   testPage('a mouse lights what a click would choose', (tester) async {
     await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
     final lit = find.byKey(const ValueKey('lit'));

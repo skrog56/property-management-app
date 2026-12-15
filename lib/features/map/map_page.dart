@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart' show kDoubleTapSlop, kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -232,6 +233,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     _hits.dispose();
     _hovered.dispose();
     _lit.dispose();
+    _doubleTapWindow?.cancel();
     super.dispose();
   }
 
@@ -279,6 +281,31 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// Chooses [item] from a tap on the map, which leaves the camera alone.
   void _tap(MapItem? item) {
     if (item != _chosen) _go(item, fit: false);
+  }
+
+  /// The last tap on a shape, where on the screen and what it chose, while
+  /// another there would make it a double tap.
+  ({Offset at, MapItem? chose})? _lastTap;
+  Timer? _doubleTapWindow;
+
+  /// A tap on a shape at [at], which would choose [item]. A second one soon
+  /// after, close by, is a double tap: instead of going a layer deeper it
+  /// keeps what the first chose and brings the camera to it. Each tap
+  /// chooses as it lands, so a single one never waits to rule out a double.
+  void _tapOn(MapItem? item, Offset at) {
+    _doubleTapWindow?.cancel();
+    if (_lastTap case (
+      at: final first,
+      :final chose,
+    ) when (at - first).distance <= kDoubleTapSlop) {
+      _lastTap = null;
+      _go(chose, fit: false);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fitChosen());
+      return;
+    }
+    _tap(item);
+    _lastTap = (at: at, chose: item);
+    _doubleTapWindow = Timer(kDoubleTapTimeout, () => _lastTap = null);
   }
 
   void _hover(Offset at) => _hovered.value = switch (_hits.value) {
@@ -1224,8 +1251,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                   onHover: (event) => _hover(event.localPosition),
                   onExit: (_) => _hovered.value = null,
                   child: GestureDetector(
-                    onTap: () {
-                      _tap(_tapping(_hits.value?.hitValues ?? []));
+                    onTapUp: (details) {
+                      _tapOn(
+                        _tapping(_hits.value?.hitValues ?? []),
+                        details.globalPosition,
+                      );
                       // The pointer hasn't moved, but what a click chooses has.
                       if (_hovered.value case (:final at, item: _, next: _)) {
                         _hover(at);
@@ -1315,7 +1345,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                         property: property,
                         chosen: property.item == chosen,
                         measure: _textSize,
-                        onTap: () => _tap(property.item),
+                        onTap: (at) => _tapOn(property.item, at),
                         onHover: (at) => _hovered.value = at == null
                             ? null
                             : (item: property.item, next: null, at: at),
@@ -1553,7 +1583,9 @@ class _PropertyLabel extends StatelessWidget {
   final MappedProperty property;
   final bool chosen;
   final Size Function(String text, TextStyle style) measure;
-  final VoidCallback onTap;
+
+  /// Where it was tapped, on the screen.
+  final ValueChanged<Offset> onTap;
 
   /// Where the pointer is, in the map's own coordinates, or null once it has
   /// left.
@@ -1594,7 +1626,7 @@ class _PropertyLabel extends StatelessWidget {
       },
       onExit: (_) => onHover(null),
       child: GestureDetector(
-        onTap: onTap,
+        onTapUp: (details) => onTap(details.globalPosition),
         child: Material(
           shape: const StadiumBorder(),
           elevation: 2,

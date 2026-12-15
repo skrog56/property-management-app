@@ -7,6 +7,32 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — A double tap goes to what it chooses
+
+The user asked for a double click to bring the camera to the property or
+paddock that a click would choose at its start, while two separate clicks
+keep going a layer at a time.
+
+The easy way, `onDoubleTap` on the shapes' GestureDetector, was rejected:
+a recognizer that might see a double holds every single tap until the
+double-tap timeout has passed, and choosing would lag by 300 ms. Instead
+each tap still chooses as it lands, and `_tapOn` remembers it, with what it
+chose, for `kDoubleTapTimeout`. A second tap within that time and within
+`kDoubleTapSlop` is a double: it doesn't go a layer deeper, but keeps what
+the first chose and glides the camera to it. So a double tap on North Flat
+with nothing chosen goes to Riverbend Downs, and with Riverbend Downs
+chosen, to North Flat: what was selectable when it began. The window is a
+`Timer` rather than a clock reading, so tests drive it with `pump`.
+
+flutter_map's own double-tap zoom stays on for the bare map. Over a shape
+it never fires, because the shapes' tap recognizer wins the arena and
+flutter_map's tap detector never sees the first tap; a glide interrupted by
+a flutter_map zoom would have stopped short, and the tests that check where
+the camera ends would have caught it. The property's name label takes a
+double tap the same way.
+
+---
+
 ## 2026-12-15 — The card and labels follow what a click chooses
 
 The user found the hover card still described the paddock under the pointer

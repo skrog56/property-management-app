@@ -92,7 +92,8 @@ lib/
     map/              Every drawn property and paddock over satellite or
                       streets tiles (MapBase, the one place they're defined),
                       chosen by tap (property first, then the paddock in
-                      it) and held by the page, not the URL or the trail: `?property=` / `?paddock=`, with
+                      it; a double tap goes to what the first chose) and
+                      held by the page, not the URL or the trail: `?property=` / `?paddock=`, with
                       `&draw=1` to draw its boundary or `&draw=new` a new
                       paddock in it, only carry a link in from another
                       page, and are dropped from the URL once followed

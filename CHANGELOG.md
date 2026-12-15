@@ -69,7 +69,9 @@ same commit — a deliberate act, never a side effect of another change.
     property first and the paddock under it second, so a property its
     paddocks cover edge to edge is still a tap away; once a paddock is
     chosen, a tap on another takes that paddock straight away. Until a tap
-    would choose a paddock, its label is faint.
+    would choose a paddock, its label is faint. A double tap or
+    double-click chooses what a single one would and brings the camera to
+    it, as does one on a property's name.
   - **On a narrow window the details are a sheet over the map**, which
     starts tall enough to act on, drags down to its name, property and
     head, or up to the map's whole height, and steps up with a tap on its
