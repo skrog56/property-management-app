@@ -67,7 +67,8 @@ class _NameDialogState extends State<_NameDialog> {
     final name = _name.text.trim();
     if (name.isEmpty) return;
     final pic = _pic.text.trim();
-    final area = double.tryParse(_area.text.trim());
+    // Areas are shown grouped, as 1,200.0, so one may be typed that way.
+    final area = double.tryParse(_area.text.trim().replaceAll(',', ''));
     Navigator.of(context).pop(
       NameResult(
         name,

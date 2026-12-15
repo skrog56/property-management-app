@@ -419,6 +419,8 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Changed
 
+- **Areas group their thousands**, as `369,900.3 ha`, wherever they are
+  shown, and an area can be typed the same way.
 - **On a phone, Tags is under More**, where Map has taken its place in the
   bar.
 - **Home's "Last 30 days" follows the setting**, and is titled for it, as

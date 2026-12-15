@@ -20,9 +20,16 @@ enum AreaUnit {
 
   double toHectares(double value) => value * hectaresEach;
 
-  /// [hectares] in this unit, to one decimal place, as `296.5 ac`.
-  String format(double hectares) =>
-      '${fromHectares(hectares).toStringAsFixed(1)} $symbol';
+  /// [hectares] in this unit, to one decimal place, its thousands grouped,
+  /// as `1,296.5 ac`.
+  String format(double hectares) {
+    final fixed = fromHectares(hectares).toStringAsFixed(1);
+    final grouped = fixed.replaceAllMapped(
+      RegExp(r'\d(?=(\d{3})+\.)'),
+      (m) => '${m[0]},',
+    );
+    return '$grouped $symbol';
+  }
 }
 
 enum RetentionUnit {

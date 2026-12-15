@@ -301,15 +301,15 @@ void main() {
 
       expect(find.widgetWithText(TextField, 'Acres'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Flat');
-      await tester.enterText(find.widgetWithText(TextField, 'Acres'), '100');
+      await tester.enterText(find.widgetWithText(TextField, 'Acres'), '1,000');
       await tester.tap(find.widgetWithText(FilledButton, 'Create'));
       await settle(tester);
 
       final flat = (await repo.paddocksIn(
         property,
       )).singleWhere((p) => p.name == 'Flat');
-      expect(flat.hectares, closeTo(40.47, 0.01));
-      expect(find.text('100.0 ac'), findsOneWidget);
+      expect(flat.hectares, closeTo(404.69, 0.01));
+      expect(find.text('1,000.0 ac'), findsOneWidget);
     });
   });
 }

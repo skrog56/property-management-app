@@ -93,6 +93,13 @@ void main() {
       expect(AreaUnit.acres.format(0), '0.0 ac');
     });
 
+    test('groups the thousands', () {
+      expect(AreaUnit.hectares.format(999.94), '999.9 ha');
+      expect(AreaUnit.hectares.format(999.96), '1,000.0 ha');
+      expect(AreaUnit.hectares.format(369900.3), '369,900.3 ha');
+      expect(AreaUnit.hectares.format(1234567.8), '1,234,567.8 ha');
+    });
+
     test('converts what is entered back to hectares', () {
       expect(AreaUnit.hectares.toHectares(42.4), 42.4);
       expect(AreaUnit.acres.toHectares(100), closeTo(40.4686, 0.0001));

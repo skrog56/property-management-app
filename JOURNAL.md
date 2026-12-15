@@ -7,6 +7,20 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — Areas with their thousands grouped
+
+Areas printed as `369900.3 ha`, a size a large station reaches.
+`AreaUnit.format`, the one place an area is written for show, now groups
+the thousands with commas, as Home already did its head counts. Since an
+area is now shown as `1,000.0`, the one field an area is typed into (a new
+paddock's) drops commas before reading it, or a figure copied from the
+screen would be silently left out. The export still writes plain numbers,
+for a spreadsheet to read.
+
+Still open from the keyboard review: choosing a shape on the map by Tab,
+the hover card, the narrow sheet's grabber and the OpenStreetMap credit
+link.
+
 ## 2026-12-15 — Drawing from a keyboard, by hand
 
 Keyboard drawing has now been tried by hand in Chrome, a profile web build
