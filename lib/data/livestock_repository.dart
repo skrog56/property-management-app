@@ -1438,7 +1438,11 @@ class LivestockRepository {
   Future<TagStatus?> tagStatusByNumber(TagNumber number) async =>
       (await _resolve([number])).single.status;
 
-  Future<String> createProperty(String name, {String? pic}) async {
+  Future<String> createProperty(
+    String name, {
+    String? pic,
+    Boundary? boundary,
+  }) async {
     final now = DateTime.now().toUtc();
     final id = _uuid.v4();
     await db
@@ -1450,6 +1454,7 @@ class LivestockRepository {
             updatedAt: now,
             name: name,
             pic: Value(pic),
+            boundary: Value(boundary?.toGeoJson()),
           ),
         );
     return id;

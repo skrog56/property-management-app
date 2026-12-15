@@ -118,6 +118,14 @@ void main() {
   String location(GoRouter router) =>
       router.routerDelegate.currentConfiguration.uri.toString();
 
+  /// Chooses [label] from the map's Add menu.
+  Future<void> add(WidgetTester tester, String label) async {
+    await tester.tap(find.byTooltip('Add'));
+    await drain(tester);
+    await tester.tap(find.widgetWithText(MenuItemButton, label));
+    await settle(tester);
+  }
+
   testPage("a phone's bar has Map, with Tags behind More", (tester) async {
     await pumpRouted(tester, repository: repo, location: '/', width: 360);
 
@@ -551,8 +559,7 @@ void main() {
       );
 
       expect(find.byType(TrailBar), findsNothing);
-      expect(find.byTooltip('New paddock'), findsOneWidget);
-      expect(find.byTooltip('Import'), findsOneWidget);
+      expect(find.byTooltip('Add'), findsOneWidget);
       // Below the status bar, not under it.
       expect(
         tester.getTopLeft(find.byType(FlutterMap)).dy,
@@ -562,11 +569,9 @@ void main() {
       );
 
       // Put away while drawing.
-      await tester.tap(find.byTooltip('New paddock'));
-      await settle(tester);
+      await add(tester, 'New paddock in Riverbend Downs');
       expect(find.text('Drawing a new paddock'), findsOneWidget);
-      expect(find.byTooltip('New paddock'), findsNothing);
-      expect(find.byTooltip('Import'), findsNothing);
+      expect(find.byTooltip('Add'), findsNothing);
     });
   }
 
@@ -1306,8 +1311,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Measure'));
       await drain(tester);
-      await tester.tap(find.byTooltip('New paddock'));
-      await settle(tester);
+      await add(tester, 'New paddock in Riverbend Downs');
 
       expect(find.byType(MeasurePanel), findsNothing);
       expect(
@@ -2133,8 +2137,7 @@ void main() {
           width: 1300,
         );
 
-        await tester.tap(find.byTooltip('New paddock'));
-        await settle(tester);
+        await add(tester, 'New paddock in Riverbend Downs');
         expect(find.text('Drawing a new paddock'), findsOneWidget);
         expect(location(router), '/map');
         expect(find.text('New paddock in Riverbend Downs'), findsOneWidget);
@@ -2196,8 +2199,7 @@ void main() {
           width: 1300,
         );
 
-        await tester.tap(find.byTooltip('New paddock'));
-        await settle(tester);
+        await add(tester, 'New paddock in Riverbend Downs');
 
         expect(find.text('Drawing a new paddock'), findsOneWidget);
         expect(location(router), '/map');
@@ -2214,8 +2216,7 @@ void main() {
           width: 1300,
         );
 
-        await tester.tap(find.byTooltip('New paddock'));
-        await settle(tester);
+        await add(tester, 'New paddock…');
         expect(find.text('Choose its property'), findsOneWidget);
 
         final field = find.widgetWithText(TextField, 'Property');
@@ -2230,6 +2231,165 @@ void main() {
 
         expect(find.text('Drawing a new paddock'), findsOneWidget);
         expect(location(router), '/map');
+      });
+    });
+
+    group('Add', () {
+      List<String> menu(WidgetTester tester) => [
+        for (final item in tester.widgetList<MenuItemButton>(
+          find.byType(MenuItemButton),
+        ))
+          (((item.child! as ConstrainedBox).child!) as Text).data!,
+      ];
+
+      testPage('puts a paddock in what is chosen first, and names it', (
+        tester,
+      ) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?paddock=$northFlat',
+          width: 1300,
+          mapServices: MapServices(tiles: false, chooseFile: () async => null),
+        );
+        await tester.tap(find.byTooltip('Add'));
+        await drain(tester);
+
+        expect(menu(tester), [
+          'New paddock in Riverbend Downs',
+          'New property',
+          'Import from file…',
+        ]);
+      });
+
+      testPage('with nothing chosen among several, puts a property first', (
+        tester,
+      ) async {
+        await repo.createProperty('Glenmore');
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map',
+          width: 1300,
+        );
+        await tester.tap(find.byTooltip('Add'));
+        await drain(tester);
+
+        // No file can be chosen here, so there is no import.
+        expect(menu(tester), ['New property', 'New paddock…']);
+      });
+
+      testPage('with no property yet, draws one straight away', (tester) async {
+        final emptyDb = AppDatabase(NativeDatabase.memory());
+        addTearDown(emptyDb.close);
+        await pumpRouted(
+          tester,
+          repository: LivestockRepository(emptyDb),
+          location: '/map',
+          width: 1300,
+        );
+        expect(find.byTooltip('Add'), findsNothing);
+
+        await tester.tap(find.byTooltip('New property'));
+        await settle(tester);
+        expect(find.text('Drawing a new property'), findsOneWidget);
+      });
+    });
+
+    group('New property', () {
+      /// A triangle east of Riverbend Downs, clear of it.
+      const east = [
+        LatLng(_south + 0.004, _west + 0.0205),
+        LatLng(_south + 0.004, _west + 0.0235),
+        LatLng(_south + 0.010, _west + 0.022),
+      ];
+
+      testPage('is drawn, then named, and saved with its boundary', (
+        tester,
+      ) async {
+        final router = await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map?paddock=$northFlat',
+          width: 1300,
+        );
+
+        await add(tester, 'New property');
+        expect(find.text('Drawing a new property'), findsOneWidget);
+        expect(chosenOn(tester), isNull);
+        for (final corner in east) {
+          await tapAt(tester, corner);
+        }
+        await tester.tap(find.text('Save'));
+        await settle(tester);
+        expect(find.text('Name the new property'), findsOneWidget);
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Name'),
+          'Glenmore',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'PIC (optional)'),
+          'QGLE0001',
+        );
+        await tester.tap(find.text('Create'));
+        await settle(tester);
+
+        final glenmore = (await repo.properties()).singleWhere(
+          (p) => p.name == 'Glenmore',
+        );
+        expect(glenmore.pic, 'QGLE0001');
+        expect(Boundary.parse(glenmore.boundary)!.corners, hasLength(3));
+        expect(find.text('Drawing a new property'), findsNothing);
+        expect(chosenOn(tester), PropertyItem(glenmore.id));
+        expect(location(router), '/map');
+      });
+
+      testPage('cancelled, leaves nothing behind', (tester) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map',
+          width: 1300,
+        );
+
+        await add(tester, 'New property');
+        for (final corner in east) {
+          await tapAt(tester, corner);
+        }
+        await tester.tap(find.text('Cancel'));
+        await settle(tester);
+        await tester.tap(find.text('Discard'));
+        await settle(tester);
+
+        expect(find.text('Drawing a new property'), findsNothing);
+        expect(await repo.properties(), hasLength(1));
+        expect(chosenOn(tester), isNull);
+      });
+
+      testPage('not named, keeps drawing', (tester) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map',
+          width: 1300,
+        );
+
+        await add(tester, 'New property');
+        for (final corner in east) {
+          await tapAt(tester, corner);
+        }
+        await tester.tap(find.text('Save'));
+        await settle(tester);
+        await tester.tap(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.text('Cancel'),
+          ),
+        );
+        await settle(tester);
+
+        expect(find.text('Drawing a new property'), findsOneWidget);
+        expect(await repo.properties(), hasLength(1));
       });
     });
 

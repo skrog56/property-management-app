@@ -223,7 +223,9 @@ void main() {
           chooseFile: () async => (name: 'farm.geojson', bytes: bytes),
         ),
       );
-      await tester.tap(find.byTooltip('Import'));
+      await tester.tap(find.byTooltip('Add'));
+      await settle(tester);
+      await tester.tap(find.text('Import from file…'));
       await settle(tester);
       expect(find.text('Choose a GeoJSON, KML or KMZ file'), findsOneWidget);
       await tester.tap(find.text('Choose file'));

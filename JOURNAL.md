@@ -7,6 +7,37 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — A property can be drawn new on the map
+
+The map could draw a new paddock but not a new property, and with no
+property at all it showed no way to add anything: a farm's first property
+had to be made on the Properties page and then drawn from the map's panel.
+
+The user suggested one contextual button: a new property with nothing
+chosen, a new paddock with something chosen. It was turned down because a
+first tap on the map now chooses the property, so the button would almost
+always mean a paddock, and reaching a property would need the choice
+cleared first, which nothing on the screen says. On a phone, with no
+hover, the tooltip couldn't even say which it meant. Instead there is one
+*Add* button with a menu: *New property*, *New paddock*, and *Import from
+file…* folded in from its own button. What is chosen shapes the labels
+and the order, not the meaning: *New paddock in Riverbend Downs*, first
+while something is chosen. With no property yet the button skips the menu
+and draws one, since nothing else could be added.
+
+A new property is drawn as a new paddock is, and named last: Save asks for
+its name and PIC, the same dialog as the Properties page, and the property
+is created with its boundary in one insert (`createProperty` takes a
+boundary now), so a cancelled drawing leaves nothing behind. It is a third
+`MapDraw`, `newProperty`, drawn with nothing chosen, and the camera stays
+where it is, since that is where the user went to draw it. It has no URL
+form; nothing links to it yet.
+
+A correction to what I told the user beforehand: I said a property being
+drawn is kept clear of the properties around it. It isn't; like a redrawn
+property, it only snaps to them. Whether properties may overlap is still
+open.
+
 ## 2026-12-15 — A click on the farm's own search results did nothing
 
 The user found that clicking a paddock or property in the search's results

@@ -148,11 +148,12 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         _ => null,
       };
 
-  /// What is drawn: the chosen one's boundary, or a new paddock in the
-  /// chosen property.
+  /// What is drawn: the chosen one's boundary, a new paddock in the chosen
+  /// property, or a new property, with nothing chosen.
   MapDraw? get _drawn => switch (_draw) {
     MapDraw.boundary when _chosen != null => MapDraw.boundary,
     MapDraw.newPaddock when _chosen is PropertyItem => MapDraw.newPaddock,
+    MapDraw.newProperty when _chosen == null => MapDraw.newProperty,
     _ => null,
   };
 
@@ -361,13 +362,17 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   ];
 
   /// Starts drawing what is chosen from its boundary as it stands, or a new
-  /// paddock from nothing, once the map has loaded. A paddock is drawn
-  /// within its property and clear of its neighbours, and a property around
-  /// its paddocks and up to its neighbours.
+  /// paddock or property from nothing, once the map has loaded. A paddock is
+  /// drawn within its property and clear of its neighbours, and a property
+  /// around its paddocks and up to its neighbours.
   void _startDraft(FarmMap map) {
     if (!_drawing || _draft != null) return;
     // A link to something since removed shows it gone, not an empty drawing.
     _draft = switch ((_drawn, _chosen)) {
+      (MapDraw.newProperty, null) => BoundaryDraft(
+        const [],
+        nearby: [for (final other in map.properties) ?other.shape],
+      ),
       (MapDraw.newPaddock, PropertyItem(:final id)) => switch (map.property(
         id,
       )) {
@@ -435,7 +440,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
 
   /// Saves what is drawn, but a paddock only within its property and clear
   /// of its neighbours, and a property only around its paddocks, or else
-  /// fitted to them when asked. A new paddock is named last.
+  /// fitted to them when asked. A new paddock or property is named last.
   Future<void> _save() async {
     final draft = _draft;
     final drawn = draft?.boundary;
@@ -445,6 +450,24 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
 
     final Future<void> Function() write;
     switch ((_drawn, _chosen)) {
+      case (MapDraw.newProperty, null):
+        final name = await promptForName(
+          context,
+          title: 'Name the new property',
+          hint: 'Riverbend Downs',
+          askForPic: true,
+        );
+        if (name == null || !mounted) return;
+        setState(() => _saving = true);
+        final created = await repository.createProperty(
+          name.value,
+          pic: name.pic,
+          boundary: drawn,
+        );
+        if (!mounted) return;
+        // It is already in view, where it was drawn.
+        _go(PropertyItem(created), fit: false);
+        return;
       case (MapDraw.newPaddock, PropertyItem(:final id)):
         final property = map.property(id);
         if (property == null) return;
@@ -830,16 +853,18 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     );
   }
 
-  /// Draws a new paddock in the property of what is chosen, or the only
-  /// one, or else the one asked for.
+  /// The property a new paddock goes in: that of what is chosen, or the
+  /// only one. Null to ask which.
+  MappedProperty? _paddockGoesIn(FarmMap map) => switch (_chosen) {
+    PaddockItem(:final id) => map.paddock(id)?.property,
+    PropertyItem(:final id) => map.property(id),
+    null => map.properties.length == 1 ? map.properties.single : null,
+  };
+
+  /// Draws a new paddock in [_paddockGoesIn], or else the property asked for.
   Future<void> _newPaddock(BuildContext context, FarmMap map) async {
-    final known = switch (_chosen) {
-      PaddockItem(:final id) => map.paddock(id)?.property,
-      PropertyItem(:final id) => map.property(id),
-      null => map.properties.length == 1 ? map.properties.single : null,
-    };
     final propertyId =
-        known?.id ??
+        _paddockGoesIn(map)?.id ??
         await showFormDialog<String>(
           context,
           builder: (_) => _WhichPropertyDialog(map: map),
@@ -894,6 +919,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     };
     final name = paddock?.name ?? property?.name ?? '';
     final fresh = _drawn == MapDraw.newPaddock;
+    final newProperty = _drawn == MapDraw.newProperty;
     final measure = _drawing ? null : _measure;
     _sheeted = !wide && (draft != null || chosen != null);
 
@@ -995,19 +1021,24 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
               if (fullScreen != null) fullScreen.on = !fullScreen.on;
             },
             actions: [
-              if (!_drawing && map.properties.isNotEmpty) ...[
-                IconButton(
-                  tooltip: 'New paddock',
-                  icon: const Icon(Icons.add_location_alt_outlined),
-                  onPressed: () => _newPaddock(context, map),
+              if (!_drawing)
+                _AddButton(
+                  map: map,
+                  chosen: chosen != null,
+                  paddockGoesIn: _paddockGoesIn(map),
+                  // Kept where it is, where the user has gone to draw it.
+                  onNewProperty: () =>
+                      _go(null, draw: MapDraw.newProperty, fit: false),
+                  onNewPaddock: () => _newPaddock(context, map),
+                  onImport: switch (widget.services.chooseFile) {
+                    final chooseFile? => () => _import(
+                      context,
+                      map,
+                      chooseFile,
+                    ),
+                    null => null,
+                  },
                 ),
-                if (widget.services.chooseFile case final chooseFile?)
-                  IconButton(
-                    tooltip: 'Import',
-                    icon: const Icon(Icons.upload_file_outlined),
-                    onPressed: () => _import(context, map, chooseFile),
-                  ),
-              ],
             ],
           ),
         ),
@@ -1042,7 +1073,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     if (draft != null) {
       details = DrawPanel(
         draft: draft,
-        title: fresh ? 'New paddock in $name' : 'Boundary of $name',
+        title: newProperty
+            ? 'New property'
+            : fresh
+            ? 'New paddock in $name'
+            : 'Boundary of $name',
         unit: _repository!.settings.areaUnit,
         hectaresNow: paddock?.row.hectares,
         within: fresh ? property?.name : paddock?.property.name,
@@ -1074,7 +1109,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         if (draft != null)
           DrawBanner(
             draft: draft,
-            title: fresh ? 'Drawing a new paddock' : 'Drawing $name',
+            title: newProperty
+                ? 'Drawing a new property'
+                : fresh
+                ? 'Drawing a new paddock'
+                : 'Drawing $name',
             onCancel: _cancelDrawing,
             onSave: _saving ? null : _save,
           ),
@@ -1857,6 +1896,83 @@ class _MapControls extends StatelessWidget {
         ]),
         if (actions.isNotEmpty) ...[const SizedBox(height: 12), group(actions)],
       ],
+    );
+  }
+}
+
+/// What adds to the farm: a new property, a new paddock, or what a file
+/// holds. A paddock goes in [paddockGoesIn], named, and comes first while
+/// something is [chosen]. With no property yet, a property is all that can
+/// be added, so the button draws one without a menu.
+class _AddButton extends StatelessWidget {
+  const _AddButton({
+    required this.map,
+    required this.chosen,
+    required this.paddockGoesIn,
+    required this.onNewProperty,
+    required this.onNewPaddock,
+    required this.onImport,
+  });
+
+  final FarmMap map;
+  final bool chosen;
+  final MappedProperty? paddockGoesIn;
+  final VoidCallback onNewProperty;
+  final VoidCallback onNewPaddock;
+
+  /// Null where no file can be chosen.
+  final VoidCallback? onImport;
+
+  static const _icon = Icon(Icons.add_location_alt_outlined);
+
+  @override
+  Widget build(BuildContext context) {
+    if (map.properties.isEmpty) {
+      return IconButton(
+        tooltip: 'New property',
+        icon: _icon,
+        onPressed: onNewProperty,
+      );
+    }
+
+    Widget item(String label, IconData icon, VoidCallback? onPressed) =>
+        MenuItemButton(
+          leadingIcon: Icon(icon),
+          onPressed: onPressed,
+          child: ConstrainedBox(
+            // A long name is cut short rather than the menu running wide.
+            constraints: const BoxConstraints(maxWidth: 280),
+            child: Text(label, overflow: TextOverflow.ellipsis),
+          ),
+        );
+
+    final property = item(
+      'New property',
+      Icons.home_work_outlined,
+      onNewProperty,
+    );
+    final paddock = item(
+      switch (paddockGoesIn) {
+        final property? => 'New paddock in ${property.name}',
+        null => 'New paddock…',
+      },
+      Icons.grass,
+      onNewPaddock,
+    );
+
+    return MenuAnchor(
+      menuChildren: [
+        ...chosen ? [paddock, property] : [property, paddock],
+        if (onImport case final onImport?) ...[
+          const Divider(height: 1),
+          item('Import from file…', Icons.upload_file_outlined, onImport),
+        ],
+      ],
+      builder: (context, menu, _) => IconButton(
+        tooltip: 'Add',
+        icon: _icon,
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+      ),
     );
   }
 }

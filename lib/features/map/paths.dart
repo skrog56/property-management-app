@@ -1,8 +1,8 @@
 const mapPath = '/map';
 
-/// What is drawn on the map: the chosen one's boundary, or a new paddock in
-/// the chosen property.
-enum MapDraw { boundary, newPaddock }
+/// What is drawn on the map: the chosen one's boundary, a new paddock in
+/// the chosen property, or a new property, with nothing chosen.
+enum MapDraw { boundary, newPaddock, newProperty }
 
 /// The map with a property or a paddock chosen, or nothing, and [draw] to draw
 /// the chosen one's boundary, or [newPaddock] a new paddock in the chosen

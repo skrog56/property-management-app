@@ -96,7 +96,9 @@ lib/
                       held by the page, not the URL or the trail: `?property=` / `?paddock=`, with
                       `&draw=1` to draw its boundary or `&draw=new` a new
                       paddock in it, only carry a link in from another
-                      page, and are dropped from the URL once followed
+                      page, and are dropped from the URL once followed;
+                      Add, a menu of New property, New paddock and
+                      Import, the property drawn, then named
                       (DrawBanner and a frame mark drawing,
                       and BoundaryDraft holds the corners and their
                       undo, what they must lie within, take in or keep
