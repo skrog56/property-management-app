@@ -14,6 +14,10 @@ import '../../shell/card_grid.dart';
 import '../../shell/tier_route.dart';
 import '../activity/activity_page.dart';
 import '../activity/paths.dart';
+import '../map/farm_map.dart';
+import '../map/map_preview.dart';
+import '../map/map_services.dart';
+import '../map/paths.dart';
 import '../properties/paddock_page.dart';
 import '../properties/paths.dart';
 import '../properties/properties_page.dart';
@@ -27,10 +31,14 @@ const _recentActivity = 6;
 /// Everything at once: what is on hand and where, what is ready to sell, and
 /// what has come and gone lately, each leading to where it is worked on.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.clock});
+  const HomePage({super.key, this.clock, this.mapServices});
 
   /// Stands in for [DateTime.now], so a test can pass midnight.
   final DateTime Function()? clock;
+
+  /// What the map's preview fetches its tiles through: without them, it
+  /// shows the shapes alone.
+  final MapServices? mapServices;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -148,22 +156,26 @@ class _HomePageState extends State<HomePage> {
     );
     final ready = _ReadyToSell(overview.readyToSell, key: _readyToSell);
     final properties = _Properties(overview);
+    final map = _MapSection(
+      overview,
+      widget.mapServices ?? MapServices.offline,
+    );
     final livestock = _Livestock(overview.classes);
     final flows = _FlowsSection(overview.flows);
     final activity = _RecentActivity(_activity, _repository!);
 
     final dealt = switch (columns) {
       1 => [
-        [hero, tiles, ready, properties, livestock, flows, activity],
+        [hero, tiles, ready, properties, map, livestock, flows, activity],
       ],
       2 => [
         [hero, tiles, properties, livestock],
-        [ready, flows, activity],
+        [map, ready, flows, activity],
       ],
       _ => [
         [hero, tiles, properties],
         [ready, livestock],
-        [flows, activity],
+        [map, flows, activity],
       ],
     };
 
@@ -599,6 +611,35 @@ class _NoProperties extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// What is drawn, at a glance, and the way to the map.
+class _MapSection extends StatelessWidget {
+  const _MapSection(this.overview, this.services);
+
+  final Overview overview;
+  final MapServices services;
+
+  @override
+  Widget build(BuildContext context) {
+    final map = FarmMap(overview.properties);
+
+    return _Section(
+      title: 'Map',
+      link: 'Open map',
+      linkTo: mapPath,
+      child: map.extent == null
+          ? const _Quiet(
+              "Nothing drawn yet. Draw a property's boundary on the map to "
+              'see it here.',
+            )
+          : MapPreview(
+              map: map,
+              services: services,
+              onOpen: () => context.go(mapPath),
+            ),
     );
   }
 }

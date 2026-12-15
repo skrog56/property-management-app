@@ -80,7 +80,11 @@ List<HomeDestination> homeDestinations({
   return [
     (
       destination: _home,
-      route: GoRoute(path: homePath, builder: (_, _) => const HomePage()),
+      route: GoRoute(
+        path: homePath,
+        builder: (_, _) =>
+            HomePage(mapServices: mapServices ?? MapServices.offline),
+      ),
     ),
     (
       destination: _properties,

@@ -30,6 +30,7 @@ import 'package:property_management_app/features/map/place_finder.dart';
 import 'package:property_management_app/features/map/place_search.dart';
 import 'package:property_management_app/features/map/tile_client.dart';
 import 'package:property_management_app/features/properties/paths.dart';
+import 'package:property_management_app/shell/adaptive_scaffold.dart';
 
 import 'support.dart';
 
@@ -2179,7 +2180,13 @@ void main() {
       await settle(tester);
       expect(location(router), '/');
       expect(find.text('Discard this boundary?'), findsNothing);
-      await tester.tap(find.text('Map').last);
+      // The rail's, not the heading of Home's map preview.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ExtendedRail),
+          matching: find.text('Map'),
+        ),
+      );
       await settle(tester);
 
       expect(find.text('Drawing House Yards'), findsOneWidget);

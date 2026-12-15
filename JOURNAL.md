@@ -7,6 +7,33 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — The map on Home
+
+The user asked for a way from Home to the map, now the map is mostly done.
+Rather than one more figure tile, it is a section with a small still map
+of everything drawn, since Home already has a section for each page and
+the shapes are the one thing no figure says.
+
+It is held still (`InteractiveFlag.none`, no keyboard), so a drag over it
+scrolls Home and a tap anywhere opens the map. The tap is an `InkWell`
+laid among the map's own layers, under the imagery credit, so the credit
+stays a link. Paddocks are filled stocked or empty whatever the map is
+coloured by: any other colouring needs its legend, which a preview has no
+room for. It takes the base and place names chosen on the map, and its
+tiles come through the same `MapServices`, so Home now reaches for tiles
+as the app opens. The camera is placed only as a map is made, so the
+preview is keyed by the extent and made again when what is drawn changes.
+
+To draw the shapes the same way, `_Palette` left `map_page.dart` for
+`map_palette.dart` as `MapPalette`, unchanged.
+
+Home's new "Map" heading matched a map test that went back to the map by
+the text "Map"; it now taps the rail's.
+
+While this was done another session was working on keyboard use of the
+place search, uncommitted in the same tree. Its two new tests fail in
+that unfinished state; this change leaves both its files alone.
+
 ## 2026-12-15 — The hover card is pinned to the shape
 
 The user wanted the card that shows what a click would choose tied to the

@@ -95,6 +95,10 @@ same commit — a deliberate act, never a side effect of another change.
     name. Back, on a phone, ends drawing or measuring, or clears what is
     chosen, before it leaves the map.
   - A property or paddock that is drawn has *Show on map* on its page.
+  - **Home shows the map** in a section of its own: every drawn property
+    and paddock, held still over the base chosen on the map, its paddocks
+    filled stocked or empty. A tap on it, or *Open map*, opens the map.
+    Until something is drawn it says where to start.
   - **Imagery already seen shows without a connection**, however long ago it
     was seen, except in a browser. While the map can't reach its imagery, a
     notice over it says so. Once it can again, anything left blank is

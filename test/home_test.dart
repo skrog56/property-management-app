@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:property_management_app/data/app_database.dart';
 import 'package:property_management_app/data/app_settings.dart';
+import 'package:property_management_app/data/boundary.dart';
 import 'package:property_management_app/data/livestock_repository.dart';
 import 'package:property_management_app/data/tables.dart';
 import 'package:property_management_app/data/tag_numbers.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:property_management_app/features/home/home_page.dart';
+import 'package:property_management_app/features/map/map_preview.dart';
 
 import 'support.dart';
 
@@ -69,6 +72,21 @@ void main() {
       toClassId: ready,
     );
     return (riverbend: riverbend, north: north, back: back);
+  }
+
+  /// A square [size] degrees across, its south-west corner at [south],
+  /// [west].
+  Boundary square(double south, double west, double size) => Boundary([
+    LatLng(south, west),
+    LatLng(south, west + size),
+    LatLng(south + size, west + size),
+    LatLng(south + size, west),
+  ]);
+
+  /// Riverbend Downs drawn, and North Ridge within it.
+  Future<void> draw(({String riverbend, String north, String back}) ids) async {
+    await repo.setPropertyBoundary(ids.riverbend, square(-26.7, 148.6, 0.02));
+    await repo.setPaddockBoundary(ids.north, square(-26.69, 148.61, 0.005));
   }
 
   group('watchOverview', () {
@@ -276,6 +294,8 @@ void main() {
       expect(find.textContaining('Nothing on hand yet'), findsOneWidget);
       expect(find.textContaining('Nothing recorded yet'), findsOneWidget);
       expect(find.text('No properties yet'), findsOneWidget);
+      expect(find.textContaining('Nothing drawn yet'), findsOneWidget);
+      expect(find.byType(MapPreview), findsNothing);
       expect(find.bySemanticsLabel('Record movement'), findsNothing);
 
       await tester.tap(find.text('Create a property'));
@@ -303,6 +323,18 @@ void main() {
         findRichText('15 head · Steers (Beef) marked ready to sell'),
         findsOneWidget,
       );
+    });
+
+    testPage('shows what is drawn once a boundary is', (tester) async {
+      final ids = await seed();
+      await pumpPage(tester, const HomePage(), repository: repo, height: 3000);
+      expect(find.byType(MapPreview), findsNothing);
+
+      await draw(ids);
+      await drain(tester);
+
+      expect(find.byType(MapPreview), findsOneWidget);
+      expect(find.textContaining('Nothing drawn yet'), findsNothing);
     });
 
     testPage('says so while nothing is ready to sell', (tester) async {
@@ -466,11 +498,25 @@ void main() {
 
     testPage('each section leads to its page', (tester) async {
       await seed();
-      for (final (link, index) in [('Templates', 4), ('Activity', 3)]) {
+      for (final (link, index) in [
+        ('Open map', 2),
+        ('Templates', 4),
+        ('Activity', 3),
+      ]) {
         await pumpRouted(tester, repository: repo, location: '/');
         await tapShown(tester, find.widgetWithText(TextButton, link));
         expect(selected(tester), index, reason: link);
       }
+    });
+
+    testPage('the map preview opens the map', (tester) async {
+      await draw(await seed());
+      await pumpRouted(tester, repository: repo, location: '/');
+
+      await tapShown(tester, find.bySemanticsLabel('Open the map'));
+
+      expect(selected(tester), 2);
+      expect(find.byType(MapPreview), findsNothing);
     });
 
     testPage('an empty install lays out without overflow at every width', (
@@ -484,6 +530,7 @@ void main() {
 
     testPage('lays out without overflow at every width', (tester) async {
       final ids = await seed();
+      await draw(ids);
       final flock = await repo.createTemplate('Flock', species: Species.sheep);
       await repo.record(
         kind: MovementKind.intake,
