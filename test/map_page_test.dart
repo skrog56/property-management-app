@@ -1258,6 +1258,96 @@ void main() {
       expect(chosenOn(tester), PaddockItem(creek));
     });
 
+    testPage('Tab reaches the farm in the results, and Enter takes it', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map',
+        width: 1300,
+        mapServices: MapServices(tiles: false, places: _NoPlaces()),
+      );
+      final result = find.descendant(
+        of: find.byType(PlaceFinder),
+        matching: find.text('Creek'),
+      );
+      await tester.tap(field);
+      await tester.enterText(field, 'cre');
+      await drain(tester);
+      expect(result, findsOneWidget);
+
+      // Past the field's clear button, and the results stay.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await drain(tester);
+      expect(result, findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await drain(tester);
+      expect(Focus.of(tester.element(result)).hasPrimaryFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(tester);
+      expect(chosenOn(tester), PaddockItem(creek));
+      expect(result, findsNothing);
+    });
+
+    testPage('the arrow keys go through the results for Enter to take', (
+      tester,
+    ) async {
+      final places = _OnePlace();
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map',
+        width: 1300,
+        mapServices: MapServices(tiles: false, places: places),
+      );
+      bool lit(String name) => tester
+          .widget<ListTile>(
+            find.ancestor(
+              of: find.descendant(
+                of: find.byType(PlaceFinder),
+                matching: find.text(name),
+              ),
+              matching: find.byType(ListTile),
+            ),
+          )
+          .selected;
+
+      await tester.tap(field);
+      await tester.enterText(field, 'cre');
+      await drain(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await drain(tester);
+      expect(lit('Creek'), isTrue);
+
+      // Up from the first is back to what is typed, which Enter searches.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await drain(tester);
+      expect(lit('Creek'), isFalse);
+      // Enter from a keyboard leaves the focus, and the farm, where they are.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await drain(tester);
+      expect(places.asked, ['cre']);
+      expect(lit('Creek'), isFalse);
+      expect(lit('Wagga Wagga'), isFalse);
+
+      // Past the farm to the place found, and no further.
+      for (var i = 0; i < 3; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      }
+      await drain(tester);
+      expect(lit('Creek'), isFalse);
+      expect(lit('Wagga Wagga'), isTrue);
+
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await settle(tester);
+      expect(places.asked, ['cre']);
+      expect(find.text('Wagga Wagga'), findsNothing);
+    });
+
     testPage('finds a property by its PIC', (tester) async {
       await pumpRouted(
         tester,
@@ -2805,6 +2895,31 @@ void main() {
       expect(location(router), '/map');
     });
   });
+}
+
+class _OnePlace implements PlaceSearch {
+  final asked = <String>[];
+
+  @override
+  Future<List<Place>> find(String query, {LatLngBounds? near}) async {
+    asked.add(query);
+    return [
+      Place(
+        name: 'Wagga Wagga',
+        detail: 'New South Wales',
+        bounds: LatLngBounds(
+          const LatLng(-35.2, 147.3),
+          const LatLng(-35, 147.5),
+        ),
+      ),
+    ];
+  }
+
+  @override
+  String get credit => 'Nobody';
+
+  @override
+  Uri get creditLink => Uri.parse('https://example.com');
 }
 
 class _NoPlaces implements PlaceSearch {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart' show LatLngBounds;
 import 'package:url_launcher/url_launcher.dart';
 
@@ -62,20 +63,71 @@ class _Failed extends _Outcome {
 
 class _PlaceFinderState extends State<PlaceFinder> {
   final _query = TextEditingController();
-  final _focus = FocusNode();
+  late final _focus = FocusNode(onKeyEvent: _key);
+
+  /// The field and its results, so Tab can go from one to the other without
+  /// putting the results away.
+  final _area = FocusNode(
+    debugLabel: 'Place finder',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
   _Outcome? _outcome;
+
+  /// The result the arrow keys are on, which Enter chooses, while the focus
+  /// stays in the field.
+  int? _active;
+  final _activeKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
-    // The farm's own places show only while the field has the focus.
-    _focus.addListener(() => setState(() {}));
+    // The farm's own places show only while the finder has the focus.
+    _area.addListener(
+      () => setState(() {
+        if (!_area.hasFocus) _active = null;
+      }),
+    );
   }
 
   static const _ownShown = 6;
 
+  /// Every result shown, in order, as what choosing it does.
+  List<VoidCallback> _choices() => [
+    for (final place in _ownMatches()) () => _chooseOwn(place),
+    if (_outcome case _Found(:final places))
+      for (final place in places) () => _choose(place),
+  ];
+
+  KeyEventResult _key(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final down = event.logicalKey == LogicalKeyboardKey.arrowDown;
+    if (!down && event.logicalKey != LogicalKeyboardKey.arrowUp) {
+      return KeyEventResult.ignored;
+    }
+    final count = _choices().length;
+    if (count == 0) return KeyEventResult.ignored;
+    final active = _active;
+    setState(() {
+      _active = down
+          ? (active == null ? 0 : (active + 1).clamp(0, count - 1))
+          : (active == null || active == 0 ? null : active - 1);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final shown = _activeKey.currentContext;
+      if (shown == null || !shown.mounted) return;
+      Scrollable.ensureVisible(
+        shown,
+        alignmentPolicy: down
+            ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+            : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    });
+    return KeyEventResult.handled;
+  }
+
   List<OwnPlace> _ownMatches() {
-    if (!_focus.hasFocus) return const [];
+    if (!_area.hasFocus) return const [];
     final terms = [
       for (final term in _query.text.toLowerCase().split(RegExp(r'\s+')))
         if (term.isNotEmpty) term,
@@ -93,7 +145,7 @@ class _PlaceFinderState extends State<PlaceFinder> {
 
   void _chooseOwn(OwnPlace place) {
     setState(() => _outcome = null);
-    _focus.unfocus();
+    _area.unfocus();
     place.onChoose();
   }
 
@@ -101,12 +153,29 @@ class _PlaceFinderState extends State<PlaceFinder> {
   void dispose() {
     _query.dispose();
     _focus.dispose();
+    _area.dispose();
     super.dispose();
   }
 
   Future<void> _submit(String query) async {
+    final choices = _choices();
+    if (_active case final active? when active < choices.length) {
+      choices[active]();
+      return;
+    }
+    // The field gives up the focus on submit, which on a phone puts the
+    // keyboard away from the results. From a hardware keyboard it keeps it,
+    // for the arrow keys.
+    final keys = HardwareKeyboard.instance;
+    if (keys.isLogicalKeyPressed(LogicalKeyboardKey.enter) ||
+        keys.isLogicalKeyPressed(LogicalKeyboardKey.numpadEnter)) {
+      _focus.requestFocus();
+    }
     if (query.trim().isEmpty || _outcome is _Searching) return;
-    setState(() => _outcome = const _Searching());
+    setState(() {
+      _outcome = const _Searching();
+      _active = null;
+    });
     _Outcome outcome;
     try {
       outcome = _Found(
@@ -116,12 +185,17 @@ class _PlaceFinderState extends State<PlaceFinder> {
     } on PlaceSearchFailed {
       outcome = const _Failed();
     }
-    if (mounted && _outcome is _Searching) setState(() => _outcome = outcome);
+    if (mounted && _outcome is _Searching) {
+      setState(() {
+        _outcome = outcome;
+        _active = null;
+      });
+    }
   }
 
   void _choose(Place place) {
     setState(() => _outcome = null);
-    _focus.unfocus();
+    _area.unfocus();
     widget.onFound(place);
   }
 
@@ -133,8 +207,27 @@ class _PlaceFinderState extends State<PlaceFinder> {
     );
     final own = _ownMatches();
     final outcome = _outcome;
+    final active = _active;
 
-    return Column(
+    /// Lit and announced as chosen while the arrow keys are on it.
+    Widget result(
+      int index, {
+      required IconData icon,
+      required String name,
+      required String detail,
+      required VoidCallback onTap,
+    }) => ListTile(
+      key: index == active ? _activeKey : null,
+      selected: index == active,
+      selectedTileColor: theme.colorScheme.secondaryContainer,
+      selectedColor: theme.colorScheme.onSecondaryContainer,
+      leading: Icon(icon),
+      title: Text(name),
+      subtitle: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+      onTap: onTap,
+    );
+
+    final finder = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -151,6 +244,7 @@ class _PlaceFinderState extends State<PlaceFinder> {
             // Results stand for what was searched, not what is typed since.
             onChanged: (_) => setState(() {
               if (_outcome is! _Searching) _outcome = null;
+              _active = null;
             }),
             onSubmitted: _submit,
           ),
@@ -160,6 +254,11 @@ class _PlaceFinderState extends State<PlaceFinder> {
           // web and the desktop, which would put the farm's own results
           // away before a click on one landed.
           TextFieldTapRegion(
+            // A click away from a result Tab reached puts the results away,
+            // as one away from the field does.
+            onTapOutside: (_) {
+              if (_area.hasFocus && !_focus.hasFocus) _area.unfocus();
+            },
             child: Card(
               margin: const EdgeInsets.only(top: 8),
               clipBehavior: Clip.antiAlias,
@@ -169,15 +268,12 @@ class _PlaceFinderState extends State<PlaceFinder> {
                   shrinkWrap: true,
                   padding: EdgeInsets.zero,
                   children: [
-                    for (final place in own)
-                      ListTile(
-                        leading: Icon(place.icon),
-                        title: Text(place.name),
-                        subtitle: Text(
-                          place.detail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                    for (final (index, place) in own.indexed)
+                      result(
+                        index,
+                        icon: place.icon,
+                        name: place.name,
+                        detail: place.detail,
                         onTap: () => _chooseOwn(place),
                       ),
                     if (own.isNotEmpty && outcome != null)
@@ -210,15 +306,12 @@ class _PlaceFinderState extends State<PlaceFinder> {
                         ),
                       ],
                       _Found(:final places) => [
-                        for (final place in places)
-                          ListTile(
-                            leading: const Icon(Icons.place_outlined),
-                            title: Text(place.name),
-                            subtitle: Text(
-                              place.detail,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                        for (final (index, place) in places.indexed)
+                          result(
+                            own.length + index,
+                            icon: Icons.place_outlined,
+                            name: place.name,
+                            detail: place.detail,
                             onTap: () => _choose(place),
                           ),
                         Align(
@@ -240,6 +333,11 @@ class _PlaceFinderState extends State<PlaceFinder> {
             ),
           ),
       ],
+    );
+    // Tab goes through the field and its results before the map's controls
+    // beside them.
+    return FocusTraversalGroup(
+      child: Focus(focusNode: _area, child: finder),
     );
   }
 }

@@ -7,6 +7,40 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — The map from a keyboard
+
+The user asked how keyboard-accessible the map is. Read from the code, not
+driven: about 5 out of 10. Getting about is fine — every control is a labelled
+button, the panel lists properties and paddocks as focusable tiles, the arrow
+keys pan (flutter_map's default), and drawing has Esc, Ctrl+Z, Enter and Delete.
+Making things is not: a corner is placed only by a tap on the map, so drawing,
+redrawing and Measure need a pointer, and Import is the only way to a boundary
+from a keyboard.
+
+Fixed this session, the one outright bug: the farm's own results in *Find a
+paddock or place* showed only while the field had the focus, so Tab into them
+put them away. They now show while anything in the finder has it, and the
+finder is its own `FocusTraversalGroup`. Without that, Tab went from the
+clear button to the map controls on the same row, since the default order is
+reading order across the whole screen. The arrow keys now light a result for
+Enter, with the focus kept in the field, a combobox's way. Submitting
+unfocuses a `TextField` by default, which emptied the farm's list after every
+place search; the finder takes the focus back, but only when Enter is held on
+a hardware keyboard, so a phone's keyboard still goes away from the results.
+
+Still open, roughly in order of worth:
+
+- A keyboard way to draw: a crosshair at the map's centre, panned by the
+  arrows, a key to drop a corner there; corner handles focusable, the arrows
+  nudging the chosen one. Handles are `Listener`s today
+  (`boundary_editor.dart`).
+- The map's focus shows nothing, so nobody can tell when the arrows will pan,
+  and there is no key to zoom (`enableRFZooming` is off; + and − are unbound).
+- Drawing takes the focus to `_drawKeys`, above flutter_map's own node, so the
+  arrows stop panning while drawing.
+- Pointer-only, lesser: property labels and shapes on the map, the hover card,
+  the narrow sheet's grabber, and the OpenStreetMap credit link.
+
 ## 2026-12-15 — The map on Home
 
 The user asked for a way from Home to the map, now the map is mostly done.

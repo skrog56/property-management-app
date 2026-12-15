@@ -170,7 +170,9 @@ same commit — a deliberate act, never a side effect of another change.
   moves the map to the one chosen. Places are searched only when asked, by
   Enter or the keyboard's search key, not as they are typed, and are listed
   below the farm's own. They come from OpenStreetMap's Nominatim and say
-  so.
+  so. From a keyboard, the arrow keys go through the results and Enter takes
+  the one lit, and Tab goes from the field into them; Enter to search keeps
+  the field's focus.
 - **My location.** A map control shows where the device is, with a circle
   for how far out that may be, and goes there. The first press asks leave to
   know it; nothing is asked before, nothing is stored, and nothing is
