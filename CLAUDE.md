@@ -91,8 +91,8 @@ lib/
                       laid out as list-detail panes by PropertiesBrowser
     map/              Every drawn property and paddock over satellite or
                       streets tiles (MapBase, the one place they're defined),
-                      chosen by tap and held by the page, not the URL or
-                      the trail: `?property=` / `?paddock=`, with
+                      chosen by tap (again, for what lies beneath) and
+                      held by the page, not the URL or the trail: `?property=` / `?paddock=`, with
                       `&draw=1` to draw its boundary or `&draw=new` a new
                       paddock in it, only carry a link in from another
                       page, and are dropped from the URL once followed

@@ -467,10 +467,18 @@ Future<void> _removeBoundary(
 
 /// What a shape holds, beside the pointer hovering over it.
 class HoverCard extends StatelessWidget {
-  const HoverCard({super.key, required this.map, required this.item});
+  const HoverCard({
+    super.key,
+    required this.map,
+    required this.item,
+    this.beneath,
+  });
 
   final FarmMap map;
   final MapItem item;
+
+  /// What a click here chooses instead of [item], which is chosen already.
+  final MapItem? beneath;
 
   static const _mobsShown = 3;
 
@@ -543,6 +551,20 @@ class HoverCard extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+            if (switch (beneath) {
+                  PropertyItem(:final id) => map.property(id)?.name,
+                  PaddockItem(:final id) => map.paddock(id)?.name,
+                  null => null,
+                }
+                case final name?) ...[
+              const Divider(height: 16),
+              Text(
+                'Click again for $name',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ],
         ),
       ),

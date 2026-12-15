@@ -204,6 +204,60 @@ void main() {
     expect(find.text('PIC QABC1234'), findsOneWidget);
   });
 
+  for (final width in [360.0, 1300.0]) {
+    testPage('a second tap reaches the property beneath at $width dp', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map',
+        width: width,
+      );
+
+      await tester.tapAt(onScreen(tester, northFlatMiddle));
+      await settle(tester);
+      expect(chosenOn(tester), PaddockItem(northFlat));
+
+      // Its paddocks may cover it edge to edge, leaving nowhere else.
+      await tester.tapAt(onScreen(tester, northFlatMiddle));
+      await settle(tester);
+      expect(chosenOn(tester), PropertyItem(property));
+
+      // And from the bottom, back to the top.
+      await tester.tapAt(onScreen(tester, northFlatMiddle));
+      await settle(tester);
+      expect(chosenOn(tester), PaddockItem(northFlat));
+    });
+  }
+
+  testPage('a mouse over what is chosen says what a click reaches', (
+    tester,
+  ) async {
+    await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(onScreen(tester, northFlatMiddle));
+    await tester.pump();
+    // Nothing chosen yet: a click takes the paddock, so nothing to say.
+    expect(find.textContaining('Click again'), findsNothing);
+
+    await mouse.down(onScreen(tester, northFlatMiddle));
+    await mouse.up();
+    await settle(tester);
+    expect(chosenOn(tester), PaddockItem(northFlat));
+    expect(find.text('Click again for Riverbend Downs'), findsOneWidget);
+
+    await mouse.down(onScreen(tester, northFlatMiddle));
+    await mouse.up();
+    await settle(tester);
+    expect(chosenOn(tester), PropertyItem(property));
+    // Back to the paddock is the card's own name, so it says nothing.
+    expect(find.textContaining('Click again'), findsNothing);
+  });
+
   testPage('what is chosen is outlined in its own colour, over the rest', (
     tester,
   ) async {

@@ -99,7 +99,9 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// Each label's size, as the shapes' style draws it.
   final _measured = <(String, TextStyle), Size>{};
   final LayerHitNotifier<MapItem> _hits = ValueNotifier(null);
-  final _hovered = ValueNotifier<({MapItem item, Offset at})?>(null);
+  final _hovered = ValueNotifier<({MapItem item, MapItem? next, Offset at})?>(
+    null,
+  );
   Overview? _seen;
   FarmMap? _latest;
 
@@ -264,6 +266,23 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// Chooses [item] from a tap on the map, which leaves the camera alone.
   void _tap(MapItem? item) {
     if (item != _chosen) _go(item, fit: false);
+  }
+
+  void _hover(Offset at) => _hovered.value = switch (_hits.value) {
+    LayerHitResult(:final hitValues) when hitValues.isNotEmpty => (
+      item: hitValues.first,
+      next: _tapping(hitValues),
+      at: at,
+    ),
+    _ => null,
+  };
+
+  /// What a tap on [hits], top first, chooses: the top one, or, where the
+  /// chosen one is among them, the one beneath it, and from the bottom the
+  /// top again. That reaches a property its paddocks cover edge to edge.
+  MapItem? _tapping(List<MapItem> hits) {
+    final i = _chosen == null ? -1 : hits.indexOf(_chosen!);
+    return i < 0 ? hits.firstOrNull : hits[(i + 1) % hits.length];
   }
 
   /// Chooses [item] from outside the map, so the camera goes to it.
@@ -935,7 +954,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
               ? const SizedBox.shrink()
               : _HoverCardAt(
                   at: hovered.at,
-                  child: HoverCard(map: map, item: hovered.item),
+                  child: HoverCard(
+                    map: map,
+                    item: hovered.item,
+                    beneath: hovered.next == hovered.item ? null : hovered.next,
+                  ),
                 ),
         ),
         if (draft != null)
@@ -1170,15 +1193,16 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
               : MouseRegion(
                   hitTestBehavior: HitTestBehavior.deferToChild,
                   cursor: SystemMouseCursors.click,
-                  onHover: (event) => _hovered.value = switch (_hits.value) {
-                    LayerHitResult(:final hitValues)
-                        when hitValues.isNotEmpty =>
-                      (item: hitValues.first, at: event.localPosition),
-                    _ => null,
-                  },
+                  onHover: (event) => _hover(event.localPosition),
                   onExit: (_) => _hovered.value = null,
                   child: GestureDetector(
-                    onTap: () => _tap(_hits.value?.hitValues.firstOrNull),
+                    onTap: () {
+                      _tap(_tapping(_hits.value?.hitValues ?? []));
+                      // The pointer hasn't moved, but what a click chooses has.
+                      if (_hovered.value case (:final at, item: _, next: _)) {
+                        _hover(at);
+                      }
+                    },
                     child: PolygonLayer<MapItem>(
                       hitNotifier: _hits,
                       polygons: shapes(MapCamera.of(context)),
@@ -1243,7 +1267,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                         onTap: () => _tap(property.item),
                         onHover: (at) => _hovered.value = at == null
                             ? null
-                            : (item: property.item, at: at),
+                            : (item: property.item, next: null, at: at),
                       ),
                     ),
                   ),

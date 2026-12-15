@@ -7,6 +7,36 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — Reaching a property its paddocks cover
+
+The user found that a property whose paddocks are drawn flush, edge to edge,
+can't be chosen on the map: every tap inside it lands on a paddock, which is
+drawn over it. Its label above the north edge and the paddock's details both
+led to it already, but neither is where a hand goes, and the label is gone
+once zoomed in past the property's edge.
+
+A tap on what is chosen now takes the one beneath it, from flutter_map's hit
+list (top first), and from the bottom wraps to the top again. That is the
+usual GIS "click again to go down the stack", and it costs nothing where
+shapes don't overlap: a chosen paddock tapped again with nothing under it
+stays chosen, as before. A tap on a paddock inside a chosen property still
+takes the paddock, because the wrap from the bottom is the top.
+
+With a mouse, the hover card over what is chosen ends "Click again for
+Riverbend Downs". The card is refreshed on the click itself, since the
+pointer hasn't moved and would otherwise leave the old hint up. Touch has no
+hint; a second tap is what anyone tries, and the details still link up.
+
+Considered and not done: a tap on a shape's edge choosing the property, or
+long press for a list of what lies beneath. Both are harder to find than
+tapping again, and long press is free for something else later.
+
+Open: two taps in quick succession are flutter_map's double-tap zoom, so the
+second tap has to be a deliberate one. If that proves awkward on phones, a
+chip in the paddock's sheet ("In Riverbend Downs") is the fallback.
+
+---
+
 ## 2026-12-14 — The area on the map while drawing
 
 The user asked for the area inside the shape as it is drawn, as the edges'
