@@ -7,6 +7,38 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-15 — The hover card is pinned to the shape
+
+The user wanted the card that shows what a click would choose tied to the
+shape rather than the pointer, and to look like a pin pointing at it.
+
+It now points at the shape's own label: a paddock's at the polylabel point
+flutter_map draws it at (the same calculator, so the same point), just
+above the label's text, measured as the label layer measures it; a
+property's at the pill above its north edge. The card goes above, or
+below where there's no room, as for a property near the top of the map,
+and a square turned on its corner, half under the card, is the point.
+It is laid out with a `CustomMultiChildLayout` because the point's place
+depends on the card's size, which a single shape around both couldn't
+know before layout.
+
+It moved from the stack over the map into the map's own layers, so it
+rebuilds with the camera and goes with the shape as the map is panned or
+zoomed. That puts it under the map's controls and the search rather than
+over them, which seems right for something that belongs to the map.
+
+When the label is out of sight, zoomed in or panned, pointing at it would
+put the card at the edge pointing off the map. Instead the ring, on the
+screen, is clipped to the view (Sutherland–Hodgman, since the view is a
+rectangle) and polylabel finds the middle of what is seen. That point
+moves as the map does, which is the honest answer for a shape larger
+than the view.
+
+The tests measure the pin against the label rather than against the
+pointer: still when the pointer moves within the shape, moved with a pan,
+below a property's name, and inside the map with a label panned away. A
+throwaway golden rendered both cases to look at, and was deleted.
+
 ## 2026-12-15 — No overlaps from redrawing a property or importing
 
 The user asked for the overlap check to reach the two places left out of

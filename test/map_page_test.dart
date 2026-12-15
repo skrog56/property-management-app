@@ -626,6 +626,126 @@ void main() {
     expect(card, findsNothing);
   });
 
+  group('The pin', () {
+    final pin = find.byKey(const ValueKey('pin'));
+
+    Future<TestGesture> mouseAt(WidgetTester tester, Offset at) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(at);
+      await tester.pump();
+      return mouse;
+    }
+
+    /// Whether [card] sits just above [at], reaching down to it.
+    void pointsAt(Rect card, Offset at) {
+      expect(card.left, lessThan(at.dx));
+      expect(card.right, greaterThan(at.dx));
+      expect(card.bottom, lessThan(at.dy));
+      expect(card.bottom, greaterThan(at.dy - 40));
+    }
+
+    testPage('stays on the paddock, not the pointer', (tester) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?property=$property',
+        width: 1300,
+      );
+      final mouse = await mouseAt(
+        tester,
+        onScreen(tester, northFlatMiddle) + const Offset(-120, 20),
+      );
+      expect(
+        find.descendant(of: pin, matching: find.text('North Flat')),
+        findsOneWidget,
+      );
+      final first = tester.getRect(pin);
+      pointsAt(first, onScreen(tester, northFlatMiddle));
+
+      await mouse.moveTo(
+        onScreen(tester, northFlatMiddle) + const Offset(150, 30),
+      );
+      await tester.pump();
+      expect(tester.getRect(pin), first);
+    });
+
+    testPage('goes with the paddock as the map moves', (tester) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?property=$property',
+        width: 1300,
+      );
+      await mouseAt(tester, onScreen(tester, northFlatMiddle));
+      final first = tester.getRect(pin);
+
+      await tester.dragFrom(
+        onScreen(tester, propertyOnly),
+        const Offset(-80, 60),
+      );
+      await settle(tester);
+
+      expect(tester.getRect(pin), isNot(first));
+      pointsAt(tester.getRect(pin), onScreen(tester, northFlatMiddle));
+    });
+
+    testPage('points at a property\'s name above it', (tester) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+      await mouseAt(tester, onScreen(tester, northFlatMiddle));
+      expect(
+        find.descendant(of: pin, matching: find.text('PIC QABC1234')),
+        findsOneWidget,
+      );
+
+      final name = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('Riverbend Downs · 40 head'),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      final card = tester.getRect(pin);
+      expect(card.left, lessThan(name.center.dx));
+      expect(card.right, greaterThan(name.center.dx));
+      // Too near the top for above, so below.
+      expect(card.top, greaterThan(name.bottom));
+      expect(card.top, lessThan(name.bottom + 20));
+    });
+
+    testPage('with the label out of sight, points at what is in sight', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?property=$property',
+        width: 1300,
+      );
+      final map = tester.getRect(find.byType(FlutterMap));
+      // North Flat's middle off the west edge, its east end still in sight.
+      await tester.dragFrom(
+        onScreen(tester, propertyOnly),
+        Offset(map.left - onScreen(tester, northFlatMiddle).dx - 100, 0),
+      );
+      await settle(tester);
+      expect(map.contains(onScreen(tester, northFlatMiddle)), isFalse);
+
+      final east = onScreen(tester, LatLng(_south + 0.015, _west + 0.019));
+      expect(map.contains(east), isTrue);
+      await mouseAt(tester, east);
+
+      final card = tester.getRect(pin);
+      expect(
+        map.contains(card.topLeft) && map.contains(card.bottomRight),
+        isTrue,
+      );
+      expect(card.right, lessThan(east.dx + 280));
+    });
+  });
+
   testPage('a link chooses its paddock, which opens its page', (tester) async {
     final router = await pumpRouted(
       tester,

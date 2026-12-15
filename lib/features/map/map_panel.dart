@@ -465,7 +465,7 @@ Future<void> _removeBoundary(
   ),
 );
 
-/// What a shape holds, beside the pointer hovering over it.
+/// What a shape holds, for the pin over it while the pointer is on it.
 class HoverCard extends StatelessWidget {
   const HoverCard({super.key, required this.map, required this.item});
 
@@ -507,44 +507,41 @@ class HoverCard extends StatelessWidget {
         (null, null, const <String>[], const <Never>[]);
     if (title == null) return const SizedBox.shrink();
 
-    return Card(
-      elevation: 4,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: theme.textTheme.titleSmall),
-            if (subtitle != null)
-              Text(
-                subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: theme.textTheme.titleSmall),
+          if (subtitle != null)
+            Text(
+              subtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-            const SizedBox(height: 4),
-            Text(facts.join(' · '), style: theme.textTheme.bodyMedium),
-            for (final mob in mobs.take(_mobsShown))
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: ClassLine(
-                  mob.stockClass,
-                  text: '${mob.head} ${mob.label}',
-                  iconSize: 16,
-                  style: theme.textTheme.bodySmall,
-                  maxLines: 1,
-                ),
+            ),
+          const SizedBox(height: 4),
+          Text(facts.join(' · '), style: theme.textTheme.bodyMedium),
+          for (final mob in mobs.take(_mobsShown))
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: ClassLine(
+                mob.stockClass,
+                text: '${mob.head} ${mob.label}',
+                iconSize: 16,
+                style: theme.textTheme.bodySmall,
+                maxLines: 1,
               ),
-            if (mobs.length > _mobsShown)
-              Text(
-                'and ${mobs.length - _mobsShown} more',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+            ),
+          if (mobs.length > _mobsShown)
+            Text(
+              'and ${mobs.length - _mobsShown} more',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

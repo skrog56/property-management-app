@@ -108,7 +108,10 @@ lib/
                       CameraGlide, which every move the app makes
                       goes through rather than `fitCamera` or `move`,
                       so the camera glides, or cuts when motion is
-                      reduced; PlaceFinder, the farm's own places,
+                      reduced; HoverCard, in a `_Pin` to the label of
+                      what a click would choose, laid out in the map
+                      so it moves with the camera; PlaceFinder, the
+                      farm's own places,
                       all of them once focused, narrowed as typed, and a
                       search by name through
                       Nominatim, whose policy it keeps (on submit only,

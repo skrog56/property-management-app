@@ -61,7 +61,10 @@ same commit — a deliberate act, never a side effect of another change.
     opening a page from the map.
   - With a mouse, pointing at the map lights what a click there would
     choose, outlined in white over imagery, black over streets, and washed
-    lighter, and shows its head, mobs and area beside the pointer.
+    lighter, and shows its head, mobs and area in a card pinned to its
+    label, a paddock's in its middle or a property's above it, which stays
+    with the shape, not the pointer, as the map moves. With the label out
+    of sight, the pin points at the middle of what can be seen of it.
   - A tap chooses a property or paddock, outlined in amber, a colour nothing
     else on the map uses, and shows its details: beside the map on a wide
     window, in a panel that *Hide panel*, boxed with *Full screen* at the

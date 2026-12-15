@@ -1097,20 +1097,6 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
             ],
           ),
         ),
-        ValueListenableBuilder(
-          valueListenable: _hovered,
-          builder: (context, hovered, _) => hovered == null
-              ? const SizedBox.shrink()
-              : _HoverCardAt(
-                  at: hovered.at,
-                  // What a click would choose, as lit: the property before
-                  // the paddock under the pointer.
-                  child: HoverCard(
-                    map: map,
-                    item: hovered.next ?? hovered.item,
-                  ),
-                ),
-        ),
         if (draft != null)
           Positioned.fill(
             child: IgnorePointer(
@@ -1475,6 +1461,29 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
             ],
           ),
         if (_fix case final fix?) ..._here(fix),
+        // In the map, so it goes where the camera takes what it points at.
+        if (editing == null)
+          ValueListenableBuilder(
+            valueListenable: _hovered,
+            builder: (context, hovered, _) {
+              if (hovered == null) return const SizedBox.shrink();
+              // What a click would choose, as lit: the property before the
+              // paddock under the pointer.
+              final item = hovered.next ?? hovered.item;
+              final target = _pinTarget(
+                item,
+                map,
+                MapCamera.of(context),
+                palette,
+                shading,
+              );
+              if (target == null) return const SizedBox.shrink();
+              return _Pin(
+                target: target,
+                child: HoverCard(map: map, item: item),
+              );
+            },
+          ),
         // It paints over the map, so it must not take a tap meant for it.
         _clearOfSheet(
           IgnorePointer(
@@ -1533,6 +1542,112 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       return size;
     });
   }
+
+  /// Where on the screen a pin about [item] points: at its label, a
+  /// paddock's in its middle or a property's above its north edge, or,
+  /// with that out of sight, at the middle of what can be seen of it.
+  Rect? _pinTarget(
+    MapItem item,
+    FarmMap map,
+    MapCamera camera,
+    _Palette palette,
+    Shading shading,
+  ) {
+    final view = (Offset.zero & camera.size).deflate(8);
+    final Boundary? shape;
+    final Rect? label;
+    switch (item) {
+      case PaddockItem(:final id):
+        final paddock = map.paddock(id);
+        shape = paddock?.shape;
+        if (paddock == null || shape == null) return null;
+        final middle = camera.latLngToScreenOffset(
+          const PolygonLabelPlacementCalculator.polylabel()(
+            Polygon(points: shape.corners),
+          ),
+        );
+        final text = _labelFor(paddock, camera, palette, shading);
+        final size = text == null
+            ? Size.zero
+            : _textSize(text, palette.labelStyle);
+        label = Rect.fromCenter(
+          center: middle,
+          width: size.width,
+          height: size.height,
+        );
+      case PropertyItem(:final id):
+        final property = map.property(id);
+        final extent = property?.extent;
+        if (property == null || extent == null) return null;
+        shape = property.shape;
+        final foot = camera.latLngToScreenOffset(
+          LatLng(extent.north, extent.center.longitude),
+        );
+        // The label is a pill of one line, centred above its foot.
+        final height =
+            _textSize(
+              property.name,
+              Theme.of(context).textTheme.labelLarge!,
+            ).height +
+            12;
+        label = Rect.fromLTRB(foot.dx, foot.dy - height, foot.dx, foot.dy);
+    }
+    if (view.contains(label.center) || shape == null) return label;
+    final seen = _clipped([
+      for (final corner in shape.corners) camera.latLngToScreenOffset(corner),
+    ], view);
+    if (seen.length < 3) return null;
+    // Polylabel works in any plane, so the screen's will do.
+    final middle = const PolygonLabelPlacementCalculator.polylabel()(
+      Polygon(points: [for (final p in seen) LatLng(p.dy, p.dx)]),
+    );
+    return Rect.fromCenter(
+      center: Offset(middle.longitude, middle.latitude),
+      width: 0,
+      height: 0,
+    );
+  }
+
+  /// What of [ring] lies within [box], by Sutherland–Hodgman.
+  static List<Offset> _clipped(List<Offset> ring, Rect box) {
+    var out = ring;
+    for (final (inside, cross)
+        in <(bool Function(Offset), Offset Function(Offset, Offset))>[
+          (
+            (p) => p.dx >= box.left,
+            (a, b) => _at(a, b, (box.left - a.dx) / (b.dx - a.dx)),
+          ),
+          (
+            (p) => p.dx <= box.right,
+            (a, b) => _at(a, b, (box.right - a.dx) / (b.dx - a.dx)),
+          ),
+          (
+            (p) => p.dy >= box.top,
+            (a, b) => _at(a, b, (box.top - a.dy) / (b.dy - a.dy)),
+          ),
+          (
+            (p) => p.dy <= box.bottom,
+            (a, b) => _at(a, b, (box.bottom - a.dy) / (b.dy - a.dy)),
+          ),
+        ]) {
+      if (out.isEmpty) break;
+      final input = out;
+      out = [];
+      for (var i = 0; i < input.length; i++) {
+        final a = input[(i + input.length - 1) % input.length];
+        final b = input[i];
+        if (inside(b)) {
+          if (!inside(a)) out.add(cross(a, b));
+          out.add(b);
+        } else if (inside(a)) {
+          out.add(cross(a, b));
+        }
+      }
+    }
+    return out;
+  }
+
+  static Offset _at(Offset a, Offset b, double t) => a + (b - a) * t;
 
   /// What of [paddock]'s name and head fits inside it on the screen: both,
   /// its name alone, or nothing. The layer itself leaves out a label wider
@@ -1810,58 +1925,106 @@ class _OfflineNotice extends StatelessWidget {
   }
 }
 
-/// Keeps a hover card beside the pointer and inside the map.
-class _HoverCardAt extends StatelessWidget {
-  const _HoverCardAt({required this.at, required this.child});
+/// A card pinned to [target], a label or a point on the screen: above it,
+/// or below it where there is no room above, with a point reaching to it.
+/// It takes no pointer, so the shape beneath keeps the hover.
+class _Pin extends StatelessWidget {
+  const _Pin({required this.target, required this.child});
 
-  final Offset at;
+  final Rect target;
   final Widget child;
-
-  static const _gap = 16.0;
 
   @override
   Widget build(BuildContext context) {
+    final colour = Theme.of(context).colorScheme.surfaceContainer;
     return Positioned.fill(
       child: IgnorePointer(
-        child: CustomSingleChildLayout(
-          delegate: _BesidePointer(at, _gap),
-          child: child,
+        child: CustomMultiChildLayout(
+          delegate: _PinLayout(target),
+          children: [
+            // A square on its corner, half under the card, is the point.
+            LayoutId(
+              id: _PinLayout.point,
+              child: Transform.rotate(
+                angle: math.pi / 4,
+                child: Material(
+                  color: colour,
+                  elevation: 4,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            LayoutId(
+              id: _PinLayout.card,
+              child: Material(
+                key: const ValueKey('pin'),
+                color: colour,
+                elevation: 4,
+                borderRadius: BorderRadius.circular(_PinLayout.corner),
+                child: child,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _BesidePointer extends SingleChildLayoutDelegate {
-  _BesidePointer(this.at, this.gap);
+class _PinLayout extends MultiChildLayoutDelegate {
+  _PinLayout(this.target);
 
-  final Offset at;
-  final double gap;
+  final Rect target;
+
+  static const card = #card, point = #point;
+  static const corner = 12.0;
+
+  /// The point's side, and how far its tip reaches past the card.
+  static const _side = 14.0;
+  static const _reach = _side * math.sqrt2 / 2;
+  static const _margin = 8.0;
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+  void performLayout(Size size) {
+    final box = layoutChild(
+      card,
       BoxConstraints.loose(
         Size(
-          constraints.maxWidth.clamp(0, 280),
-          (constraints.maxHeight - 2 * gap).clamp(0, double.infinity),
+          math.max(0, math.min(280, size.width - 2 * _margin)),
+          math.max(0, size.height - 2 * _margin),
         ),
-      );
-
-  @override
-  Offset getPositionForChild(Size size, Size child) {
-    // Right of and below the pointer, unless that runs off the map.
-    var x = at.dx + gap;
-    if (x + child.width > size.width) x = at.dx - gap - child.width;
-    var y = at.dy + gap;
-    if (y + child.height > size.height) y = at.dy - gap - child.height;
-    return Offset(
-      x.clamp(0, (size.width - child.width).clamp(0, double.infinity)),
-      y.clamp(0, (size.height - child.height).clamp(0, double.infinity)),
+      ),
     );
+    final roomAbove = target.top - _reach - _margin;
+    final roomBelow = size.height - target.bottom - _reach - _margin;
+    final above = box.height <= roomAbove || roomAbove >= roomBelow;
+    double within(double value, double low, double high) =>
+        value.clamp(low, math.max(low, high));
+    final left = within(
+      target.center.dx - box.width / 2,
+      _margin,
+      size.width - _margin - box.width,
+    );
+    final top = within(
+      above ? target.top - _reach - box.height : target.bottom + _reach,
+      _margin,
+      size.height - _margin - box.height,
+    );
+    positionChild(card, Offset(left, top));
+
+    layoutChild(point, BoxConstraints.tight(const Size.square(_side)));
+    // Along the card's edge clear of its rounded corners.
+    final x = within(
+      target.center.dx,
+      left + corner + _reach,
+      left + box.width - corner - _reach,
+    );
+    final y = above ? top + box.height : top;
+    positionChild(point, Offset(x - _side / 2, y - _side / 2));
   }
 
   @override
-  bool shouldRelayout(_BesidePointer old) => old.at != at || old.gap != gap;
+  bool shouldRelayout(_PinLayout old) => old.target != target;
 }
 
 class _MapControls extends StatelessWidget {
