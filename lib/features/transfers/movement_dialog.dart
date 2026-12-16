@@ -289,6 +289,9 @@ class _MovementDialogState extends State<_MovementDialog> {
           widget.fromClassId ??
           (_death && _mobs.length == 1 ? _mobs.single.stockClass.id : null);
       if (_mobs.any((m) => m.stockClass.id == start)) _selectFromClass(start);
+      if (_kind == MovementKind.intake) {
+        setState(() => _toPaddockId = _impliedTo(_kind));
+      }
       if (widget.toPaddockId case final to?
           when _kind == MovementKind.move &&
               to != _fromPaddockId &&
@@ -299,6 +302,13 @@ class _MovementDialogState extends State<_MovementDialog> {
   }
 
   bool get _death => widget.shortcut == _Shortcut.death;
+
+  /// Where [kind] goes before anything is chosen: ageing stays in its
+  /// paddock, and an intake goes into the paddock the form is about.
+  String? _impliedTo(MovementKind kind) => switch (kind) {
+    MovementKind.age || MovementKind.intake => _fromPaddockId,
+    _ => null,
+  };
 
   Future<void> _selectProperty(String? id) async {
     if (id == _propertyId) return;
@@ -373,7 +383,7 @@ class _MovementDialogState extends State<_MovementDialog> {
     setState(() {
       _kind = kind;
       _toClassId = kind == MovementKind.move ? _fromClassId : null;
-      _toPaddockId = kind == MovementKind.age ? _fromPaddockId : null;
+      _toPaddockId = _impliedTo(kind);
     });
     _tags.mob = kind.takesFrom ? _mobTags : const [];
     _chooseWholeMobIfNeeded();

@@ -28,11 +28,13 @@ void main() {
 
   tearDown(() => db.close());
 
-  /// [anyProperty] opens it as Activity does, without a property in hand.
+  /// [anyProperty] opens it as Activity does, without a property in hand,
+  /// and [fromPaddock] as a paddock's page does.
   Future<void> openForm(
     WidgetTester tester, {
     double width = 800,
     bool anyProperty = false,
+    String? fromPaddock,
   }) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = Size(width, 1400);
@@ -47,6 +49,7 @@ void main() {
                 context,
                 repository: repo,
                 propertyId: anyProperty ? null : property,
+                fromPaddockId: fromPaddock,
               ),
               child: const Text('open'),
             ),
@@ -204,6 +207,58 @@ void main() {
 
     expect(await repo.headIn(north, 'calves'), 40);
     expect(find.text('Record movement'), findsNothing);
+  });
+
+  testPage('an intake from a paddock goes into it', (tester) async {
+    await openForm(tester, fromPaddock: north);
+
+    await tester.tap(find.byTooltip('Intake'));
+    await drain(tester);
+
+    final into = find.ancestor(
+      of: find.text('Into'),
+      matching: find.byType(InputDecorator),
+    );
+    expect(
+      find.descendant(of: into, matching: find.text('North Ridge')),
+      findsOneWidget,
+    );
+
+    await pick(tester, 'Class', 'Calves (Beef) · under 6 months');
+    await tester.enterText(find.widgetWithText(TextField, 'Head'), '40');
+    await drain(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Record'));
+    await drain(tester);
+
+    expect(await repo.headIn(north, 'calves'), 40);
+  });
+
+  testPage('opening on an intake from a paddock goes into it too', (
+    tester,
+  ) async {
+    await repo.settings.setMovementKind(MovementKind.intake);
+    await openForm(tester, fromPaddock: creek);
+
+    final into = find.ancestor(
+      of: find.text('Into'),
+      matching: find.byType(InputDecorator),
+    );
+    expect(
+      find.descendant(of: into, matching: find.text('Creek Flat')),
+      findsOneWidget,
+    );
+
+    // A move asks where to; the paddock it leaves can't be the answer.
+    await tester.tap(find.byTooltip('Move'));
+    await drain(tester);
+    final to = find.ancestor(
+      of: find.text('To paddock'),
+      matching: find.byType(InputDecorator),
+    );
+    expect(
+      find.descendant(of: to, matching: find.text('Creek Flat')),
+      findsNothing,
+    );
   });
 
   testPage('without a property, asks which one and offers its paddocks', (

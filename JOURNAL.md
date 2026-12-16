@@ -7,6 +7,19 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — An intake from a paddock fills Into
+
+Noticed while setting up the browser check: *Record movement* from a
+paddock keeps it as *From paddock* whatever the kind, but an intake hides
+that field and asked for *Into* from scratch. Now an intake takes the
+form's paddock as *Into*, as ageing already took it as its destination,
+both when switched to and when the form opens on it. A move still asks:
+its destination can't be the paddock it leaves.
+
+Main's CI after the release failed on Android only, with Maven Central
+answering 429 *Too Many Requests* while Gradle fetched the Kotlin plugin.
+The failed job was rerun.
+
 ## 2026-12-16 — Movements lost in the browser: drift 2.35.0
 
 The intakes that vanished on reload while checking the mob drag weren't

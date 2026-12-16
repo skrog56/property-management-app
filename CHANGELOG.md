@@ -555,6 +555,9 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Fixed
 
+- **An intake from a paddock goes into it.** *Record movement* from a
+  paddock left *Into* empty once the form was switched to an intake, or
+  opened on one as the default kind, though it had the paddock in hand.
 - **In a browser, movements are no longer lost when the tab closes.** A
   movement, tag event, drawn boundary or template edit could stay unsaved
   until something else was saved after it, and was gone if the tab was
