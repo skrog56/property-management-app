@@ -13,7 +13,12 @@ WidgetStateBorderSide focusRing(ColorScheme colors) =>
 /// whose own focus highlight is as faint as a button's and which no theme
 /// can ring. Only the row's own focus counts, not a button's within it.
 class Ringed extends StatelessWidget {
-  const Ringed({super.key, this.shape = card, required this.child});
+  const Ringed({
+    super.key,
+    this.shape = card,
+    this.halo = false,
+    required this.child,
+  });
 
   /// A list tile's square edge.
   static const OutlinedBorder tile = RoundedRectangleBorder();
@@ -32,22 +37,37 @@ class Ringed extends StatelessWidget {
   /// The edge the ring follows, the same as the row's own.
   final OutlinedBorder shape;
 
+  /// Whether a band of the surface's colour runs inside the ring, for
+  /// what is drawn over a picture, such as the map, that the ring alone
+  /// may not stand out from.
+  final bool halo;
+
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => OwnFocus(
-    builder: (context, focused) => DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: ShapeDecoration(
-        shape: shape.copyWith(
-          side: focusRing(Theme.of(context).colorScheme)
-              .resolve({if (focused) WidgetState.focused})!
-              .copyWith(strokeAlign: shape.side.strokeAlign),
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    Decoration edge(BorderSide side) => ShapeDecoration(
+      shape: shape.copyWith(
+        side: side.copyWith(strokeAlign: shape.side.strokeAlign),
+      ),
+    );
+    return OwnFocus(
+      builder: (context, focused) => DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: edge(
+          focusRing(colors).resolve({if (focused) WidgetState.focused})!,
+        ),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: focused && halo
+              ? edge(BorderSide(color: colors.surface, width: 4))
+              : const BoxDecoration(),
+          child: child,
         ),
       ),
-      child: child,
-    ),
-  );
+    );
+  }
 }
 
 /// Builds with whether the focus is the built row's own: the first node

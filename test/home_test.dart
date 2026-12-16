@@ -1,6 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:property_management_app/shell/focus_ring.dart';
 import 'package:property_management_app/data/app_database.dart';
 import 'package:property_management_app/data/app_settings.dart';
 import 'package:property_management_app/data/boundary.dart';
@@ -518,6 +520,60 @@ void main() {
 
       expect(selected(tester), 2);
       expect(find.byType(MapPreview), findsNothing);
+    });
+
+    testPage('the map preview is ringed while it has the focus', (
+      tester,
+    ) async {
+      await draw(await seed());
+      await pumpRouted(tester, repository: repo, location: '/', width: 1300);
+      final ringed = find.descendant(
+        of: find.byType(MapPreview),
+        matching: find.byType(Ringed),
+      );
+      BorderSide ring() =>
+          ((tester
+                              .widget<DecoratedBox>(
+                                find
+                                    .descendant(
+                                      of: ringed,
+                                      matching: find.byType(DecoratedBox),
+                                    )
+                                    .first,
+                              )
+                              .decoration
+                          as ShapeDecoration)
+                      .shape
+                  as OutlinedBorder)
+              .side;
+
+      expect(ring(), BorderSide.none);
+      for (var i = 0; i < 40 && ring() == BorderSide.none; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(ring().width, 2);
+
+      // With a band inside it, so it shows against a light map or a dark one.
+      final halo =
+          ((tester
+                              .widgetList<DecoratedBox>(
+                                find.descendant(
+                                  of: ringed,
+                                  matching: find.byType(DecoratedBox),
+                                ),
+                              )
+                              .elementAt(1)
+                              .decoration
+                          as ShapeDecoration)
+                      .shape
+                  as OutlinedBorder)
+              .side;
+      expect(halo.width, 4);
+      expect(
+        halo.color,
+        Theme.of(tester.element(find.byType(MapPreview))).colorScheme.surface,
+      );
     });
 
     testPage('an empty install lays out without overflow at every width', (

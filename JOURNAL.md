@@ -32,6 +32,12 @@ focus as one does, with the focused border, rather than a ring.
 own; its clear button rings itself. Only the bar along a phone's foot,
 Material's own, keeps its highlight.
 
+Looking in Chrome, the preview's ring couldn't be found: in the dark theme
+the primary is a light green, and the streets base is near white. A ring
+over a picture now takes `halo`, a band of the surface's colour inside it,
+so one of the two stands out against a light map or a dark one. The map's
+own buttons sit on their own surface and don't need it.
+
 ## 2026-12-16 — Focus rings across the app
 
 The ring the map's buttons got is now the theme's, for every icon, text,

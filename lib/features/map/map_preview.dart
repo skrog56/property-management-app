@@ -98,7 +98,7 @@ class MapPreview extends StatelessWidget {
                 label: 'Open the map',
                 child: Material(
                   type: MaterialType.transparency,
-                  child: Ringed(child: InkWell(onTap: onOpen)),
+                  child: Ringed(halo: true, child: InkWell(onTap: onOpen)),
                 ),
               ),
             ),
