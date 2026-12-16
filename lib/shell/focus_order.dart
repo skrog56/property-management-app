@@ -53,6 +53,43 @@ void _revealFocus() => scheduleMicrotask(() {
   }
 });
 
+/// The app's actions: Flutter's, but Up and Down move through a menu, a
+/// dropdown's list or a sheet in the browser too. There Flutter has them
+/// scroll, as a web page's arrows do, so none answered them.
+Map<Type, Action<Intent>> get appActions => {
+  ...WidgetsApp.defaultActions,
+  ScrollIntent: _MenuArrows(),
+};
+
+class _MenuArrows extends ContextAction<ScrollIntent> {
+  final _scroll = ScrollAction();
+
+  static TraversalDirection? _step(ScrollIntent intent, BuildContext? context) {
+    final route = context == null ? null : ModalRoute.of(context);
+    // A dialog is a PopupRoute too, but its arrows still scroll it.
+    if (route is! PopupRoute || route is RawDialogRoute) return null;
+    return switch (intent.direction) {
+      AxisDirection.down => TraversalDirection.down,
+      AxisDirection.up => TraversalDirection.up,
+      _ => null,
+    };
+  }
+
+  @override
+  bool isEnabled(ScrollIntent intent, [BuildContext? context]) =>
+      _step(intent, context) != null || _scroll.isEnabled(intent, context);
+
+  @override
+  void invoke(ScrollIntent intent, [BuildContext? context]) {
+    switch (_step(intent, context)) {
+      case final step?:
+        FocusManager.instance.primaryFocus?.focusInDirection(step);
+      case null:
+        _scroll.invoke(intent, context);
+    }
+  }
+}
+
 /// Where each part of the window comes when Tab goes round it: the
 /// navigation, a page's bar, the page, then a phone's bottom bar.
 abstract final class FocusRegion {

@@ -569,6 +569,9 @@ same commit — a deliberate act, never a side effect of another change.
 - **Tab brings what it reaches into view** when it comes round to the top of
   a page scrolled down, which was left out of sight.
 - **The map on Home is one stop for Tab**, not two.
+- **In a browser, Up and Down go through a menu**, a dropdown's list and a
+  sheet. They did nothing there, however the menu was opened: a browser
+  has them scroll the page.
 - **A search list's arrow says what it does**, *Show choices* or *Hide
   choices*, to a screen reader and on hover, and keeps the focus when a
   choice puts *Clear* beside it.

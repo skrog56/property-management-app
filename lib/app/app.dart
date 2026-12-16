@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../data/livestock_repository.dart';
 import '../data/repository_scope.dart';
 import '../features/developer/dev_settings.dart';
+import '../shell/focus_order.dart';
 import 'locale.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -64,6 +65,7 @@ class _PropertyManagementAppState extends State<PropertyManagementApp> {
       themeMode: widget.repository.settings.themeMode,
       showPerformanceOverlay: dev?.performanceOverlay ?? false,
       showSemanticsDebugger: dev?.semanticsDebugger ?? false,
+      actions: appActions,
       builder: dev?.apply,
     );
   }

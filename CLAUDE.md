@@ -88,7 +88,9 @@ lib/
                order Tab takes the rail, bar, page and bottom bar in, the
                page as it is built (TreeOrderTraversalPolicy), and
                RevealingTraversal, which scrolls the stop Tab reaches into
-               view either way; FullScreen, which a
+               view either way, and appActions, the app's actions, which
+               let Up and Down move through a menu in a browser, where
+               Flutter has them scroll; FullScreen, which a
                page offers and the shell honours while it is shown, putting
                the navigation away and, through a conditional import
                (`full_screen/system.dart`), the browser's or phone's bars

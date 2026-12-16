@@ -50,11 +50,23 @@ way.
 - The phone's round action button showed its label on hover and long
   press, but not on focus.
 
-A popup menu opened with the mouse didn't answer the arrow keys when tried
-earlier in the session. It was not looked into, and remains open. Rating
-for the keyboard now: about 7/10. Everything is reachable, in a sensible
-order, with a ring. Still missing: skip links, shortcuts for common
-actions, and that menu.
+Rating for the keyboard now: about 7/10. Everything is reachable, in a
+sensible order, with a ring. Still missing: skip links and shortcuts for
+common actions.
+
+**Arrows in a menu.** Earlier in the session, a mob's menu opened with the
+mouse didn't answer Up or Down in the browser. The cause wasn't the mouse.
+Flutter's web shortcuts map the arrows to `ScrollIntent`, as a web page
+scrolls, where every other target maps them to moving the focus. So no
+popup menu, dropdown list or sheet answered them in the browser, however
+it was opened. The widget tests run as Android, which is why they never
+showed it. `appActions`, given to `MaterialApp.actions`, keeps Flutter's
+actions but turns a vertical scroll into a focus move while the focus is
+in a `PopupRoute` that isn't a dialog. Flutter's own route types for
+menus are private, so that is as near as it can be named. A dialog's
+arrows still scroll it. `test/app_actions_test.dart` gives MaterialApp
+the browser's arrow shortcuts to test it, since `kIsWeb` can't be set in
+a test.
 
 ---
 
