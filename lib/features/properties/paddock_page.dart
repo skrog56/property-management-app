@@ -11,10 +11,10 @@ import '../../shell/tier_route.dart';
 import '../activity/activity_page.dart';
 import '../activity/paths.dart';
 import '../map/paths.dart';
-import '../tags/add_tags_dialog.dart';
 import '../tags/paths.dart';
 import '../tags/tag_page.dart';
 import '../templates/class_line.dart';
+import 'mob_menu.dart';
 import '../transfers/movement_dialog.dart';
 
 /// The bottom tier: everything standing in one paddock, and how it got there.
@@ -273,8 +273,6 @@ class _PaddockDetail extends StatelessWidget {
   }
 }
 
-enum _MobAction { readyToSell, death, addTags }
-
 class _MobTile extends StatelessWidget {
   const _MobTile({
     required this.mob,
@@ -306,51 +304,11 @@ class _MobTile extends StatelessWidget {
       ),
       title: ClassLine(stockClass),
       subtitle: tagged > 0 ? Text('$tagged tagged') : null,
-      trailing: PopupMenuButton<_MobAction>(
-        tooltip: 'Actions for ${mob.label}',
-        onSelected: (action) => switch (action) {
-          _MobAction.readyToSell => showReadyToSellDialog(
-            context,
-            repository: repository,
-            paddock: paddock,
-            mob: mob,
-          ),
-          _MobAction.death => showDeathDialog(
-            context,
-            repository: repository,
-            paddock: paddock,
-            mob: mob,
-          ),
-          _MobAction.addTags => showAddTagsDialog(
-            context,
-            repository: repository,
-            paddock: paddock,
-            mob: mob,
-            tagged: tagged,
-          ),
-        },
-        itemBuilder: (context) => [
-          if (stockClass.isReadyToSell)
-            const PopupMenuItem(
-              value: _MobAction.readyToSell,
-              child: Text('No longer ready to sell'),
-            )
-          else if (stockClass.readyToSellClassId != null)
-            const PopupMenuItem(
-              value: _MobAction.readyToSell,
-              child: Text('Mark ready to sell'),
-            ),
-          const PopupMenuItem(
-            value: _MobAction.death,
-            child: Text('Record death'),
-          ),
-          if (repository.settings.usesTags)
-            PopupMenuItem(
-              value: _MobAction.addTags,
-              enabled: tagged < mob.head,
-              child: const Text('Add tags'),
-            ),
-        ],
+      trailing: MobMenu(
+        mob: mob,
+        paddock: paddock,
+        tagged: tagged,
+        repository: repository,
       ),
     );
   }

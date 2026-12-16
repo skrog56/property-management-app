@@ -9,6 +9,7 @@ import 'package:property_management_app/data/livestock_repository.dart';
 import 'package:property_management_app/data/tables.dart';
 import 'package:property_management_app/data/tag_numbers.dart';
 import 'package:property_management_app/features/transfers/movement_dialog.dart';
+import 'package:property_management_app/shell/form_dialog.dart';
 
 import 'support.dart';
 
@@ -383,19 +384,53 @@ void main() {
       await openPaddock(tester);
 
       expect(await menuFor(tester, 'Calves (Breeder)'), [
+        'Move…',
         'Record death',
         'Add tags',
       ]);
       expect(await menuFor(tester, 'Steers (Feeders)'), [
+        'Move…',
         'Mark ready to sell',
         'Record death',
         'Add tags',
       ]);
       expect(await menuFor(tester, 'Steers (Feeders) · ready to sell'), [
+        'Move…',
         'No longer ready to sell',
         'Record death',
         'Add tags',
       ]);
+    });
+
+    testPage("a mob's Move… opens a move of it, filled in but where to", (
+      tester,
+    ) async {
+      await intake('Calves (Breeder)', 5);
+      await openPaddock(tester);
+
+      await tester.tap(find.byTooltip('Actions for Calves (Breeder)'));
+      await settle(tester);
+      await tester.tap(find.text('Move…'));
+      await settle(tester);
+
+      final form = find.byType(FormDialog);
+      expect(form, findsOneWidget);
+      expect(
+        find.descendant(of: form, matching: find.text('5 × Calves (Breeder)')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: form,
+          matching: find.widgetWithText(TextField, '5'),
+        ),
+        findsOneWidget,
+      );
+      final to = find.ancestor(
+        of: find.descendant(of: form, matching: find.text('To paddock')),
+        matching: find.byType(InputDecorator),
+      );
+      expect(tester.widget<InputDecorator>(to).isEmpty, isTrue);
     });
 
     testPage('lists its deaths and records another', (tester) async {

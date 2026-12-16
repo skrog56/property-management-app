@@ -34,6 +34,9 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Added
 
+- **A mob's menu on its paddock's page has *Move…***, which opens the
+  movement form on a move of the whole mob, with only where it goes left
+  to choose.
 - **Map.** A new destination, after Properties, shows every drawn property
   and paddock over satellite imagery or a street map, chosen under the map's
   *Layers* button; the choice is kept.
@@ -90,7 +93,9 @@ same commit — a deliberate act, never a side effect of another change.
     paddocks and its whole head, each still open to change. A mouse drags
     a mob at once; a finger after a long press, so a swipe still scrolls
     the details, and on a phone the sheet steps down out of the way while
-    it is dragged. A tap
+    it is dragged. Each mob there has the menu it has on its paddock's
+    page, whose *Move…* opens the same move with the destination left to
+    choose: the way to it from the keys. A tap
     off every shape clears the choice. A tap inside a property chooses the
     property first and the paddock under it second, so a property its
     paddocks cover edge to edge is still a tap away; once a paddock is

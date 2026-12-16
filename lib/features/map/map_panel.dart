@@ -11,6 +11,7 @@ import '../../shell/focus_ring.dart';
 import '../../shell/form_dialog.dart';
 import '../../shell/tier_route.dart';
 import '../properties/paddock_page.dart';
+import '../properties/mob_menu.dart';
 import '../properties/paths.dart';
 import '../properties/property_page.dart';
 import '../templates/class_line.dart';
@@ -166,31 +167,55 @@ class _PaddockDetails extends StatelessWidget {
             ),
           )
         else
-          for (final mob in mobs)
-            _MobRow(
-              drag: (from: paddock, mob: mob),
-              dropOn: dropOn,
-              onDragStarted: onDragStarted,
-              onDragEnd: onDragEnd,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    if (dropOn != null) ...[
-                      Icon(
-                        Icons.drag_indicator,
-                        size: 20,
-                        color: theme.colorScheme.onSurfaceVariant,
+          StreamBuilder<List<TagStatus>>(
+            initialData: repository.latestTagsIn(paddock.id),
+            stream: repository.watchTagsIn(paddock.id),
+            builder: (context, snapshot) {
+              final tags = snapshot.data ?? const <TagStatus>[];
+              return Column(
+                children: [
+                  for (final mob in mobs)
+                    _MobRow(
+                      drag: (from: paddock, mob: mob),
+                      dropOn: dropOn,
+                      onDragStarted: onDragStarted,
+                      onDragEnd: onDragEnd,
+                      child: Row(
+                        children: [
+                          if (dropOn != null) ...[
+                            Icon(
+                              Icons.drag_indicator,
+                              size: 20,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Expanded(
+                            child: ClassLine(mob.stockClass, maxLines: 1),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            figure(mob.head),
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          MobMenu(
+                            mob: mob,
+                            paddock: paddock.row,
+                            tagged: tags
+                                .where(
+                                  (t) => t.stockClass?.id == mob.stockClass.id,
+                                )
+                                .length,
+                            repository: repository,
+                            compact: true,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 4),
-                    ],
-                    Expanded(child: ClassLine(mob.stockClass, maxLines: 1)),
-                    const SizedBox(width: 8),
-                    Text(figure(mob.head), style: theme.textTheme.titleSmall),
-                  ],
-                ),
-              ),
-            ),
+                    ),
+                ],
+              );
+            },
+          ),
       ],
     );
   }

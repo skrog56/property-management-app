@@ -7,6 +7,26 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — Move… for each mob
+
+Dragging a mob onto another paddock had no way in from the keys. Two
+shapes were weighed: picking the mob up with Space and aiming the map's
+crosshair at the destination, which mirrors the drag, or a *Move…* in a
+menu on the mob that opens the form with everything but the destination
+filled in. The menu was chosen: a fraction of the work, the same on the
+paddock's page as on the map, and the form's paddock picker already
+answers "where to" for a keyboard. Pick-up-and-aim stays possible later.
+
+The paddock page's mob menu (*Mark ready to sell*, *Record death*, *Add
+tags*) became `MobMenu`, with *Move…* first, and the map's mob lines
+carry it too, compact, beside the count. The map details now watch the
+paddock's tags, as its page does, so *Add tags* knows how many are
+tagged. `showMoveMobDialog` takes its destination as optional for this.
+
+Checked in Chrome: the menu sits at the end of each mob line in the side
+panel; Tab into it and Enter on *Move…* opens the move, *Choose a
+destination* above its buttons.
+
 ## 2026-12-16 — An intake from a paddock fills Into
 
 Noticed while setting up the browser check: *Record movement* from a

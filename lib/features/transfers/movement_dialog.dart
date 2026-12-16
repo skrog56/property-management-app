@@ -74,14 +74,15 @@ Future<void> showReadyToSellDialog(
 }
 
 /// A move of [mob], the whole of it, from [from] to [to], as a mob dragged
-/// onto another paddock asks for. Everything is filled in and nothing is
-/// fixed: the head, the destination and even the kind can still change.
+/// onto another paddock asks for, or to wherever is chosen, as its *Move…*
+/// does. Nothing is fixed: the head, the destination and even the kind can
+/// still change.
 Future<void> showMoveMobDialog(
   BuildContext context, {
   required LivestockRepository repository,
   required Paddock from,
   required MobLine mob,
-  required Paddock to,
+  Paddock? to,
 }) {
   return showFormDialog<void>(
     context,
@@ -91,7 +92,7 @@ Future<void> showMoveMobDialog(
       fromPaddockId: from.id,
       fromClassId: mob.stockClass.id,
       kind: MovementKind.move,
-      toPaddockId: to.id,
+      toPaddockId: to?.id,
       head: mob.head,
     ),
   );

@@ -944,6 +944,46 @@ void main() {
       expect(tester.getTopLeft(calves.first), raised);
     });
 
+    testPage("a mob's Move… is the way there without dragging", (tester) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 1300,
+      );
+
+      // A button, so the keys reach it as they reach every other.
+      final menu = find.byTooltip('Actions for Calves (Beef) · under 6 months');
+      Focus.of(
+        tester.element(
+          find.descendant(of: menu, matching: find.byIcon(Icons.more_vert)),
+        ),
+      ).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(tester);
+      await tester.tap(find.text('Move…'));
+      await settle(tester);
+
+      final form = find.byType(FormDialog);
+      expect(form, findsOneWidget);
+      expect(
+        find.descendant(of: form, matching: find.text('North Flat')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: form,
+          matching: find.widgetWithText(TextField, '40'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: form, matching: find.text('Creek')),
+        findsNothing,
+      );
+    });
+
     testPage('a swipe scrolls rather than drags; a long press drags', (
       tester,
     ) async {

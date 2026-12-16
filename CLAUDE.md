@@ -93,7 +93,8 @@ lib/
     home/             Where the app opens: the head on hand, headline
                       figures and a section for each page, each leading to it
     properties/       Three tiers: properties → paddocks → one paddock's livestock,
-                      laid out as list-detail panes by PropertiesBrowser
+                      laid out as list-detail panes by PropertiesBrowser;
+                      MobMenu, what a mob offers, there and on the map
     map/              Every drawn property and paddock over satellite or
                       streets tiles (MapBase, the one place they're defined),
                       chosen by tap (property first, then the paddock in
