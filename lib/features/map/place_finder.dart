@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart' show LatLngBounds;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../shell/focus_ring.dart';
 import '../../shell/pill_controls.dart';
 import 'place_search.dart';
 
@@ -216,15 +217,18 @@ class _PlaceFinderState extends State<PlaceFinder> {
       required String name,
       required String detail,
       required VoidCallback onTap,
-    }) => ListTile(
-      key: index == active ? _activeKey : null,
-      selected: index == active,
-      selectedTileColor: theme.colorScheme.secondaryContainer,
-      selectedColor: theme.colorScheme.onSecondaryContainer,
-      leading: Icon(icon),
-      title: Text(name),
-      subtitle: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis),
-      onTap: onTap,
+    }) => Ringed(
+      shape: Ringed.tile,
+      child: ListTile(
+        key: index == active ? _activeKey : null,
+        selected: index == active,
+        selectedTileColor: theme.colorScheme.secondaryContainer,
+        selectedColor: theme.colorScheme.onSecondaryContainer,
+        leading: Icon(icon),
+        title: Text(name),
+        subtitle: Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+        onTap: onTap,
+      ),
     );
 
     final finder = Column(

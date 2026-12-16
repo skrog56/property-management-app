@@ -7,6 +7,26 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — Focus rings on rows and cards
+
+Rows and cards can't be ringed from the theme: neither `ListTile` nor
+`InkWell` resolves its shape by state. `Ringed`, in `lib/shell/`, draws the
+ring over what it wraps, and every row or card that takes a tap is
+wrapped: list tiles and switch and checkbox tiles, the property and
+paddock cards, Home's tiles, the map's legend, the export's choices, and
+the wide layout's navigation. The bar along a phone's foot is Material's
+own and keeps its highlight.
+
+The first version rang on the row's `onFocusChange`, which a `ListTile`
+reports for a button within it too, so a row with a menu stayed ringed
+with its menu button. `Ringed` now puts a node of its own above the row
+and rings only when the primary focus is directly beneath it, which the
+row's own node is and a button in it isn't. It hears every change of
+focus to know, which costs a comparison a row.
+
+Inline links, as on Activity and in the map's details, and the export's
+date fields still have Material's highlight.
+
 ## 2026-12-16 — Focus rings across the app
 
 The ring the map's buttons got is now the theme's, for every icon, text,

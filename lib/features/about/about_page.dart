@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../shell/focus_ring.dart';
 import '../platform_proof/platform_facts.dart';
 
 /// Explains what the pilot is for, and tracks the six-target checklist.
@@ -97,16 +98,19 @@ class AboutPage extends StatelessWidget {
         const SizedBox(height: 12),
         Card(
           clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            leading: const Icon(Icons.description_outlined),
-            title: const Text('Licences'),
-            subtitle: const Text(
-              'For the fonts, icons and packages this app is built with',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => showLicensePage(
-              context: context,
-              applicationName: 'Property Management App',
+          child: Ringed(
+            shape: Ringed.tile,
+            child: ListTile(
+              leading: const Icon(Icons.description_outlined),
+              title: const Text('Licences'),
+              subtitle: const Text(
+                'For the fonts, icons and packages this app is built with',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showLicensePage(
+                context: context,
+                applicationName: 'Property Management App',
+              ),
             ),
           ),
         ),

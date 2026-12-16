@@ -4,6 +4,7 @@ import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../shell/action_button.dart';
 import '../../shell/breakpoints.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/tier_route.dart';
 import 'name_dialog.dart';
 import 'paths.dart';
@@ -90,58 +91,60 @@ class PropertyCard extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       color: selected ? theme.colorScheme.secondaryContainer : null,
-      child: InkWell(
-        onTap: () => openTier(
-          context,
-          propertyPath(property.id),
-          preload: preloadProperty(RepositoryScope.of(context), property.id),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: theme.colorScheme.primaryContainer,
-                child: Icon(
-                  Icons.home_work_outlined,
-                  color: theme.colorScheme.onPrimaryContainer,
+      child: Ringed(
+        child: InkWell(
+          onTap: () => openTier(
+            context,
+            propertyPath(property.id),
+            preload: preloadProperty(RepositoryScope.of(context), property.id),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: theme.colorScheme.primaryContainer,
+                  child: Icon(
+                    Icons.home_work_outlined,
+                    color: theme.colorScheme.onPrimaryContainer,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      property.name,
-                      style: theme.textTheme.titleMedium,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${summary.paddockCount} '
-                      '${summary.paddockCount == 1 ? 'paddock' : 'paddocks'} · '
-                      '${summary.head} head',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (property.pic != null)
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Text(
-                        'PIC ${property.pic}',
+                        property.name,
+                        style: theme.textTheme.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${summary.paddockCount} '
+                        '${summary.paddockCount == 1 ? 'paddock' : 'paddocks'} · '
+                        '${summary.head} head',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                  ],
+                      if (property.pic != null)
+                        Text(
+                          'PIC ${property.pic}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              const Icon(Icons.chevron_right),
-            ],
+                const Icon(Icons.chevron_right),
+              ],
+            ),
           ),
         ),
       ),

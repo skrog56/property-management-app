@@ -7,6 +7,7 @@ import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../shell/breakpoints.dart';
 import '../../shell/card_grid.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/form_dialog.dart';
 import '../../shell/search_picker.dart';
 import '../tags/tag_labels.dart';
@@ -231,17 +232,20 @@ class _ExportPanelState extends State<ExportPanel> {
     title: 'Lists',
     children: [
       for (final list in ExportList.values)
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text(list.title),
-          subtitle: Text(list.description),
-          value: _lists.contains(list),
-          onChanged: _busy
-              ? null
-              : (on) => setState(
-                  () => on! ? _lists.add(list) : _lists.remove(list),
-                ),
+        Ringed(
+          shape: Ringed.tile,
+          child: CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(list.title),
+            subtitle: Text(list.description),
+            value: _lists.contains(list),
+            onChanged: _busy
+                ? null
+                : (on) => setState(
+                    () => on! ? _lists.add(list) : _lists.remove(list),
+                  ),
+          ),
         ),
     ],
   );
@@ -411,38 +415,40 @@ class _FormatChoice extends StatelessWidget {
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(format.icon, color: ink),
-                    const Spacer(),
-                    if (chosen)
-                      Icon(
-                        Icons.check_circle,
-                        size: 20,
-                        color: colors.secondary,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  format.label,
-                  style: theme.textTheme.titleSmall?.copyWith(color: ink),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  format.purpose,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: chosen ? ink : colors.onSurfaceVariant,
+        child: Ringed(
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(format.icon, color: ink),
+                      const Spacer(),
+                      if (chosen)
+                        Icon(
+                          Icons.check_circle,
+                          size: 20,
+                          color: colors.secondary,
+                        ),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  Text(
+                    format.label,
+                    style: theme.textTheme.titleSmall?.copyWith(color: ink),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    format.purpose,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: chosen ? ink : colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

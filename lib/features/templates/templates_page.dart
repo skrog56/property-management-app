@@ -7,8 +7,9 @@ import '../../data/tables.dart';
 import '../../shell/action_button.dart';
 import '../../shell/breakpoints.dart';
 import '../../shell/card_grid.dart';
-import '../../shell/pill_controls.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/form_dialog.dart';
+import '../../shell/pill_controls.dart';
 import 'class_dialog.dart';
 import 'species.dart';
 import 'template_dialog.dart';
@@ -894,54 +895,60 @@ class _ClassRow extends StatelessWidget {
       twinHead: summary.headIn(stockClass.readyToSellClassId),
     );
 
-    return ListTile(
-      dense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: _classInset),
-      title: Text.rich(_highlight(name, terms, highlight)),
-      subtitle: details.isEmpty
-          ? null
-          : Text.rich(
-              TextSpan(
-                children: [
-                  for (final (i, detail) in details.indexed) ...[
-                    if (i > 0) const TextSpan(text: ' · '),
-                    detail,
+    return Ringed(
+      shape: Ringed.tile,
+      child: ListTile(
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: _classInset),
+        title: Text.rich(_highlight(name, terms, highlight)),
+        subtitle: details.isEmpty
+            ? null
+            : Text.rich(
+                TextSpan(
+                  children: [
+                    for (final (i, detail) in details.indexed) ...[
+                      if (i > 0) const TextSpan(text: ' · '),
+                      detail,
+                    ],
                   ],
-                ],
+                ),
               ),
+        onTap: edit,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ReorderableDragStartListener(
+              index: index,
+              child: const _DragHandle(),
             ),
-      onTap: edit,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ReorderableDragStartListener(
-            index: index,
-            child: const _DragHandle(),
-          ),
-          PopupMenuButton<_Action>(
-            tooltip: 'Actions for ${stockClass.label}',
-            onSelected: (action) => switch (action) {
-              _Action.edit => edit(),
-              _Action.moveUp => moveUp?.call(),
-              _Action.moveDown => moveDown?.call(),
-              _Action.remove => _remove(context),
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: _Action.edit, child: Text('Edit')),
-              PopupMenuItem(
-                value: _Action.moveUp,
-                enabled: moveUp != null,
-                child: const Text('Move up'),
-              ),
-              PopupMenuItem(
-                value: _Action.moveDown,
-                enabled: moveDown != null,
-                child: const Text('Move down'),
-              ),
-              const PopupMenuItem(value: _Action.remove, child: Text('Remove')),
-            ],
-          ),
-        ],
+            PopupMenuButton<_Action>(
+              tooltip: 'Actions for ${stockClass.label}',
+              onSelected: (action) => switch (action) {
+                _Action.edit => edit(),
+                _Action.moveUp => moveUp?.call(),
+                _Action.moveDown => moveDown?.call(),
+                _Action.remove => _remove(context),
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: _Action.edit, child: Text('Edit')),
+                PopupMenuItem(
+                  value: _Action.moveUp,
+                  enabled: moveUp != null,
+                  child: const Text('Move up'),
+                ),
+                PopupMenuItem(
+                  value: _Action.moveDown,
+                  enabled: moveDown != null,
+                  child: const Text('Move down'),
+                ),
+                const PopupMenuItem(
+                  value: _Action.remove,
+                  child: Text('Remove'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../data/tables.dart';
 import '../../data/tag_numbers.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/pill_controls.dart';
 import '../../shell/tier_route.dart';
 import 'paths.dart';
@@ -177,32 +178,35 @@ class _TagTile extends StatelessWidget {
     final theme = Theme.of(context);
     final tag = status.tag;
 
-    return ListTile(
-      selected: selected,
-      selectedTileColor: theme.colorScheme.secondaryContainer,
-      selectedColor: theme.colorScheme.onSecondaryContainer,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      leading: Icon(
-        status.isActive ? Icons.sell_outlined : Icons.label_off_outlined,
-      ),
-      title: Text(
-        tag.tagNumber.display,
-        style: status.isActive
-            ? null
-            : TextStyle(color: theme.colorScheme.onSurfaceVariant),
-      ),
-      subtitle: Text(
-        [
-          if (tag.scheme != TagScheme.nlis) tag.scheme.label,
-          tagWhereabouts(status),
-        ].join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      onTap: () => openTier(
-        context,
-        tagPath(tag.id, query: query),
-        preload: preloadTag(RepositoryScope.of(context), tag.id),
+    return Ringed(
+      shape: Ringed.card,
+      child: ListTile(
+        selected: selected,
+        selectedTileColor: theme.colorScheme.secondaryContainer,
+        selectedColor: theme.colorScheme.onSecondaryContainer,
+        shape: Ringed.card,
+        leading: Icon(
+          status.isActive ? Icons.sell_outlined : Icons.label_off_outlined,
+        ),
+        title: Text(
+          tag.tagNumber.display,
+          style: status.isActive
+              ? null
+              : TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        subtitle: Text(
+          [
+            if (tag.scheme != TagScheme.nlis) tag.scheme.label,
+            tagWhereabouts(status),
+          ].join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        onTap: () => openTier(
+          context,
+          tagPath(tag.id, query: query),
+          preload: preloadTag(RepositoryScope.of(context), tag.id),
+        ),
       ),
     );
   }

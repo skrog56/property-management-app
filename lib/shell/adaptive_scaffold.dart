@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'breakpoints.dart';
+import 'focus_ring.dart';
 
 /// A navigation target in the app shell.
 @immutable
@@ -194,18 +195,21 @@ class _BottomBar extends StatelessWidget {
           shrinkWrap: true,
           children: [
             for (final i in secondary)
-              ListTile(
-                leading: Icon(
-                  i == selectedIndex
-                      ? destinations[i].selectedIcon
-                      : destinations[i].icon,
+              Ringed(
+                shape: Ringed.tile,
+                child: ListTile(
+                  leading: Icon(
+                    i == selectedIndex
+                        ? destinations[i].selectedIcon
+                        : destinations[i].icon,
+                  ),
+                  title: Text(destinations[i].label),
+                  selected: i == selectedIndex,
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    onDestinationSelected(i);
+                  },
                 ),
-                title: Text(destinations[i].label),
-                selected: i == selectedIndex,
-                onTap: () {
-                  Navigator.pop(sheet);
-                  onDestinationSelected(i);
-                },
               ),
           ],
         ),
@@ -278,29 +282,32 @@ class _ExtendedRailDestination extends StatelessWidget {
           color: selected ? colors.secondaryContainer : Colors.transparent,
           shape: const StadiumBorder(),
           clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: SizedBox(
-              height: 56,
-              child: Row(
-                children: [
-                  const SizedBox(width: 16),
-                  Icon(
-                    selected ? destination.selectedIcon : destination.icon,
-                    color: foreground,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      destination.label,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: foreground,
+          child: Ringed(
+            shape: const StadiumBorder(),
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox(
+                height: 56,
+                child: Row(
+                  children: [
+                    const SizedBox(width: 16),
+                    Icon(
+                      selected ? destination.selectedIcon : destination.icon,
+                      color: foreground,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        destination.label,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: foreground,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                ],
+                    const SizedBox(width: 16),
+                  ],
+                ),
               ),
             ),
           ),

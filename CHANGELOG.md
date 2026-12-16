@@ -430,9 +430,10 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Changed
 
-- **Every button shows a ring while it has the focus**, so Tab can be
-  followed through the app: Material's own highlight was a faint wash
-  that was hard to find, above all over the map.
+- **Every button, list row and card that can be chosen shows a ring
+  while it has the focus**, so Tab can be followed through the app:
+  Material's own highlight was a faint wash that was hard to find, above
+  all over the map.
 - **Areas group their thousands**, as `369,900.3 ha`, wherever they are
   shown, and an area can be typed the same way. So does every head count
   on the map: its legend, labels, details and hover card, and the place

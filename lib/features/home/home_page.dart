@@ -12,6 +12,7 @@ import '../../shell/action_button.dart';
 import '../../shell/breakpoints.dart';
 import '../../shell/card_grid.dart';
 import '../../shell/figure.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/tier_route.dart';
 import '../activity/activity_page.dart';
 import '../activity/paths.dart';
@@ -212,74 +213,77 @@ class _Hero extends StatelessWidget {
     return Card(
       color: theme.colorScheme.primaryContainer,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.go(propertiesPath),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Head on hand',
-                      style: theme.textTheme.titleMedium?.copyWith(color: ink),
-                    ),
-                    // A big station's count shrinks to fit a small phone
-                    // rather than breaking over two lines.
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        figure(overview.head),
-                        style: theme.textTheme.displayLarge?.copyWith(
+      child: Ringed(
+        child: InkWell(
+          onTap: () => context.go(propertiesPath),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Head on hand',
+                        style: theme.textTheme.titleMedium?.copyWith(
                           color: ink,
-                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ),
-                    Text(
-                      overview.properties.isEmpty
-                          ? 'across every property, once stock is recorded'
-                          : 'in ${counted(overview.paddockCount, 'paddock')} on '
-                                '${counted(overview.properties.length, 'property', 'properties')}',
-                      style: theme.textTheme.bodyMedium?.copyWith(color: ink),
-                    ),
-                    // An animal's share only tells anything beside another's.
-                    if (species.length > 1) ...[
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 16,
-                        runSpacing: 4,
-                        children: [
-                          for (final MapEntry(key: animal, value: head)
-                              in species.entries)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SpeciesIcon(animal, size: 20, color: ink),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    '${figure(head)} '
-                                    '${animal.label.toLowerCase()}',
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: ink,
+                      // A big station's count shrinks to fit a small phone
+                      // rather than breaking over two lines.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          figure(overview.head),
+                          style: theme.textTheme.displayLarge?.copyWith(
+                            color: ink,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        overview.properties.isEmpty
+                            ? 'across every property, once stock is recorded'
+                            : 'in ${counted(overview.paddockCount, 'paddock')} on '
+                                  '${counted(overview.properties.length, 'property', 'properties')}',
+                        style: theme.textTheme.bodyMedium?.copyWith(color: ink),
+                      ),
+                      // An animal's share only tells anything beside another's.
+                      if (species.length > 1) ...[
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 16,
+                          runSpacing: 4,
+                          children: [
+                            for (final MapEntry(key: animal, value: head)
+                                in species.entries)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SpeciesIcon(animal, size: 20, color: ink),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      '${figure(head)} '
+                                      '${animal.label.toLowerCase()}',
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(color: ink),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              Icon(Icons.agriculture_outlined, size: 40, color: ink),
-            ],
+                Icon(Icons.agriculture_outlined, size: 40, color: ink),
+              ],
+            ),
           ),
         ),
       ),
@@ -374,37 +378,41 @@ class _Tile extends StatelessWidget {
 
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, size: 18, color: muted),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: theme.textTheme.labelLarge?.copyWith(color: muted),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+      child: Ringed(
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, size: 18, color: muted),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: muted,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(figure(value), style: theme.textTheme.headlineMedium),
-              if (note case final note?)
-                Text(
-                  note,
-                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  ],
                 ),
-            ],
+                const SizedBox(height: 8),
+                Text(figure(value), style: theme.textTheme.headlineMedium),
+                if (note case final note?)
+                  Text(
+                    note,
+                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -494,26 +502,29 @@ class _ReadyToSell extends StatelessWidget {
               'list it here.',
             ),
           for (final (:property, :paddock, :mob) in mobs)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(
-                backgroundColor: theme.colorScheme.secondaryContainer,
-                child: Text(
-                  figure(mob.head),
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.onSecondaryContainer,
+            Ringed(
+              shape: Ringed.tile,
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundColor: theme.colorScheme.secondaryContainer,
+                  child: Text(
+                    figure(mob.head),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
                   ),
                 ),
-              ),
-              title: ClassLine(mob.stockClass, maxLines: 2),
-              subtitle: Text('${paddock.name} · ${property.name}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => openTier(
-                context,
-                paddockPath(property.id, paddock.id),
-                preload: preloadPaddock(
-                  RepositoryScope.of(context),
-                  paddock.id,
+                title: ClassLine(mob.stockClass, maxLines: 2),
+                subtitle: Text('${paddock.name} · ${property.name}'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openTier(
+                  context,
+                  paddockPath(property.id, paddock.id),
+                  preload: preloadPaddock(
+                    RepositoryScope.of(context),
+                    paddock.id,
+                  ),
                 ),
               ),
             ),

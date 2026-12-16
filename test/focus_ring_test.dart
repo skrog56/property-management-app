@@ -1,6 +1,35 @@
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:property_management_app/app/theme.dart';
+import 'package:property_management_app/data/app_database.dart';
+import 'package:property_management_app/data/livestock_repository.dart';
+import 'package:property_management_app/shell/focus_ring.dart';
+
+import 'support.dart';
+
+/// The ring the [Ringed] around [row] draws.
+BorderSide ringOf(WidgetTester tester, Finder row) =>
+    ((tester
+                        .widget<DecoratedBox>(
+                          find
+                              .descendant(
+                                of: find
+                                    .ancestor(
+                                      of: row,
+                                      matching: find.byType(Ringed),
+                                    )
+                                    .first,
+                                matching: find.byType(DecoratedBox),
+                              )
+                              .first,
+                        )
+                        .decoration
+                    as ShapeDecoration)
+                .shape
+            as OutlinedBorder)
+        .side;
 
 void main() {
   for (final brightness in Brightness.values) {
@@ -94,4 +123,67 @@ void main() {
       }
     });
   }
+
+  testWidgets('a row is ringed while it has the focus, not while a button '
+      'in it has', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: Scaffold(
+          body: ListView(
+            children: [
+              for (final name in ['first', 'second'])
+                Ringed(
+                  shape: Ringed.tile,
+                  child: ListTile(
+                    onTap: () {},
+                    title: Text(name),
+                    trailing: IconButton(
+                      tooltip: 'More on $name',
+                      onPressed: () {},
+                      icon: const Icon(Icons.more_vert),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    BorderSide ring(String name) => ringOf(tester, find.text(name));
+
+    expect(ring('first'), BorderSide.none);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ring('first').width, 2);
+    expect(ring('second'), BorderSide.none);
+
+    // Onto its own button, which rings itself.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ring('first'), BorderSide.none);
+    expect(ring('second'), BorderSide.none);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ring('second').width, 2);
+  });
+
+  testPage("a property's card is ringed while it has the focus", (
+    tester,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = LivestockRepository(db);
+    await repo.createProperty('Riverbend Downs');
+    await pumpRouted(tester, repository: repo, width: 1300);
+    final card = find.text('Riverbend Downs');
+
+    expect(ringOf(tester, card), BorderSide.none);
+    for (var i = 0; i < 20 && ringOf(tester, card) == BorderSide.none; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(ringOf(tester, card).width, 2);
+  });
 }

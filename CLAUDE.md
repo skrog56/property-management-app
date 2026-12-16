@@ -81,7 +81,9 @@ lib/
                before its crumbs or back arrow leave unsaved work; KeptTab, a tab that
                keeps its state while another is shown; figure, a count
                with its thousands grouped; focusRing, the ring
-               the theme gives every button while it is focused; FullScreen, which a
+               the theme gives every button while it is focused, and
+               Ringed, the same around a list row or card, which no theme
+               reaches; FullScreen, which a
                page offers and the shell honours while it is shown, putting
                the navigation away and, through a conditional import
                (`full_screen/system.dart`), the browser's or phone's bars

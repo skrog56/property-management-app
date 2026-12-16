@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../data/app_settings.dart';
 import '../../data/tables.dart';
 import '../../shell/figure.dart';
+import '../../shell/focus_ring.dart';
 import '../templates/species.dart';
 import 'farm_map.dart';
 
@@ -280,49 +281,54 @@ class _MapLegendState extends State<MapLegend> {
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => setState(() => _open = !_open),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(widget.title, style: theme.textTheme.labelMedium),
-                  Icon(
-                    _open ? Icons.expand_more : Icons.expand_less,
-                    size: 18,
-                    semanticLabel: _open ? 'Fold legend' : 'Open legend',
-                  ),
-                ],
-              ),
-              if (_open)
-                for (final entry in widget.entries)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 14,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            color: entry.colour,
-                            border: entry.colour == null
-                                ? Border.all(color: widget.outline, width: 1.5)
-                                : null,
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(entry.label, style: text),
-                      ],
+      child: Ringed(
+        child: InkWell(
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(widget.title, style: theme.textTheme.labelMedium),
+                    Icon(
+                      _open ? Icons.expand_more : Icons.expand_less,
+                      size: 18,
+                      semanticLabel: _open ? 'Fold legend' : 'Open legend',
                     ),
-                  ),
-            ],
+                  ],
+                ),
+                if (_open)
+                  for (final entry in widget.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 14,
+                            height: 14,
+                            decoration: BoxDecoration(
+                              color: entry.colour,
+                              border: entry.colour == null
+                                  ? Border.all(
+                                      color: widget.outline,
+                                      width: 1.5,
+                                    )
+                                  : null,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(entry.label, style: text),
+                        ],
+                      ),
+                    ),
+              ],
+            ),
           ),
         ),
       ),

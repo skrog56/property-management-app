@@ -5,6 +5,7 @@ import '../../data/app_settings.dart';
 import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../data/tables.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/kept_tab.dart';
 import '../../shell/search_picker.dart';
 import '../export/export_panel.dart';
@@ -284,16 +285,19 @@ class _SettingsTabState extends State<_SettingsTab> {
             _Section(
               title: 'Tags',
               children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Use tags'),
-                  subtitle: const Text(
-                    "Off, the Tags page, Home's Tagged count and the ways to "
-                    'add tags are hidden. Tags already recorded are kept, and '
-                    'still move with their mobs.',
+                Ringed(
+                  shape: Ringed.tile,
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Use tags'),
+                    subtitle: const Text(
+                      "Off, the Tags page, Home's Tagged count and the ways to "
+                      'add tags are hidden. Tags already recorded are kept, and '
+                      'still move with their mobs.',
+                    ),
+                    value: settings.usesTags,
+                    onChanged: settings.setUsesTags,
                   ),
-                  value: settings.usesTags,
-                  onChanged: settings.setUsesTags,
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<TagScheme>(
@@ -350,15 +354,18 @@ class _SettingsTabState extends State<_SettingsTab> {
             _Section(
               title: 'Templates',
               children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Remember the view'),
-                  subtitle: const Text(
-                    'Templates opens grouped and sorted as you left it. Off, '
-                    'it opens grouped by animal, in custom order.',
+                Ringed(
+                  shape: Ringed.tile,
+                  child: SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Remember the view'),
+                    subtitle: const Text(
+                      'Templates opens grouped and sorted as you left it. Off, '
+                      'it opens grouped by animal, in custom order.',
+                    ),
+                    value: settings.remembersTemplatesView,
+                    onChanged: settings.setRemembersTemplatesView,
                   ),
-                  value: settings.remembersTemplatesView,
-                  onChanged: settings.setRemembersTemplatesView,
                 ),
               ],
             ),

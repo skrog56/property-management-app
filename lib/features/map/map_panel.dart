@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/app_settings.dart';
 import '../../data/repository_scope.dart';
 import '../../shell/figure.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/form_dialog.dart';
 import '../../shell/tier_route.dart';
 import '../properties/paddock_page.dart';
@@ -409,18 +410,21 @@ class _ItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ListTile(
-      dense: true,
-      leading: Icon(icon),
-      title: Text(
-        name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: bold ? const TextStyle(fontWeight: FontWeight.w600) : null,
+    return Ringed(
+      shape: Ringed.tile,
+      child: ListTile(
+        dense: true,
+        leading: Icon(icon),
+        title: Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: bold ? const TextStyle(fontWeight: FontWeight.w600) : null,
+        ),
+        subtitle: drawn ? null : const Text('Not drawn'),
+        trailing: Text(_head(head), style: theme.textTheme.labelLarge),
+        onTap: onTap,
       ),
-      subtitle: drawn ? null : const Text('Not drawn'),
-      trailing: Text(_head(head), style: theme.textTheme.labelLarge),
-      onTap: onTap,
     );
   }
 }

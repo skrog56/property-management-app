@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../shell/breakpoints.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/form_dialog.dart';
 import '../../shell/kept_tab.dart';
 import '../platform_proof/platform_proof_page.dart';
@@ -150,20 +151,23 @@ class _DataTabState extends State<_DataTab> {
                 return Column(
                   children: [
                     for (final count in counts)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        leading: const Icon(Icons.table_rows_outlined),
-                        title: Text(count.name),
-                        subtitle: Text(
-                          '${count.live} live · ${count.deleted} deleted',
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => _RawRowsPage(
-                              repository: repository,
-                              table: count.name,
+                      Ringed(
+                        shape: Ringed.tile,
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          leading: const Icon(Icons.table_rows_outlined),
+                          title: Text(count.name),
+                          subtitle: Text(
+                            '${count.live} live · ${count.deleted} deleted',
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => _RawRowsPage(
+                                repository: repository,
+                                table: count.name,
+                              ),
                             ),
                           ),
                         ),
@@ -330,33 +334,45 @@ class _DisplayTab extends StatelessWidget {
         _Section(
           title: 'Overlays',
           children: [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Paint size'),
-              subtitle: const Text('Layout bounds, padding and baselines'),
-              value: settings.paintSize,
-              onChanged: (v) => settings.paintSize = v,
+            Ringed(
+              shape: Ringed.tile,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Paint size'),
+                subtitle: const Text('Layout bounds, padding and baselines'),
+                value: settings.paintSize,
+                onChanged: (v) => settings.paintSize = v,
+              ),
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Repaint rainbow'),
-              subtitle: const Text('Recolours each layer as it repaints'),
-              value: settings.repaintRainbow,
-              onChanged: (v) => settings.repaintRainbow = v,
+            Ringed(
+              shape: Ringed.tile,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Repaint rainbow'),
+                subtitle: const Text('Recolours each layer as it repaints'),
+                value: settings.repaintRainbow,
+                onChanged: (v) => settings.repaintRainbow = v,
+              ),
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Performance overlay'),
-              subtitle: const Text('Raster and UI frame times; not on web'),
-              value: settings.performanceOverlay,
-              onChanged: (v) => settings.performanceOverlay = v,
+            Ringed(
+              shape: Ringed.tile,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Performance overlay'),
+                subtitle: const Text('Raster and UI frame times; not on web'),
+                value: settings.performanceOverlay,
+                onChanged: (v) => settings.performanceOverlay = v,
+              ),
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Semantics debugger'),
-              subtitle: const Text('What a screen reader sees'),
-              value: settings.semanticsDebugger,
-              onChanged: (v) => settings.semanticsDebugger = v,
+            Ringed(
+              shape: Ringed.tile,
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Semantics debugger'),
+                subtitle: const Text('What a screen reader sees'),
+                value: settings.semanticsDebugger,
+                onChanged: (v) => settings.semanticsDebugger = v,
+              ),
             ),
           ],
         ),

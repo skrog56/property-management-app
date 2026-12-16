@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/app_database.dart';
 import '../../data/livestock_repository.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/form_dialog.dart';
 import '../../shell/search_picker.dart';
 import 'class_line.dart';
@@ -193,12 +194,15 @@ class _ClassDialogState extends State<_ClassDialog> {
           onChanged: (id) => setState(() => _agesInto = id),
         ),
         const SizedBox(height: 4),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Can be marked ready to sell'),
-          subtitle: const Text('Adds a ready-to-sell class beside it'),
-          value: _readyToSell,
-          onChanged: (value) => setState(() => _readyToSell = value),
+        Ringed(
+          shape: Ringed.tile,
+          child: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Can be marked ready to sell'),
+            subtitle: const Text('Adds a ready-to-sell class beside it'),
+            value: _readyToSell,
+            onChanged: (value) => setState(() => _readyToSell = value),
+          ),
         ),
       ],
     );

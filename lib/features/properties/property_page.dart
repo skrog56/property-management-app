@@ -6,6 +6,7 @@ import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../shell/action_button.dart';
 import '../../shell/breakpoints.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/tier_route.dart';
 import '../map/paths.dart';
 import '../templates/class_line.dart';
@@ -201,79 +202,81 @@ class _PaddockCard extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       color: selected ? theme.colorScheme.secondaryContainer : null,
-      child: InkWell(
-        onTap: () => openTier(
-          context,
-          paddockPath(summary.paddock.propertyId, summary.paddock.id),
-          preload: preloadPaddock(
-            RepositoryScope.of(context),
-            summary.paddock.id,
+      child: Ringed(
+        child: InkWell(
+          onTap: () => openTier(
+            context,
+            paddockPath(summary.paddock.propertyId, summary.paddock.id),
+            preload: preloadPaddock(
+              RepositoryScope.of(context),
+              summary.paddock.id,
+            ),
           ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CircleAvatar(
-                backgroundColor: empty
-                    ? theme.colorScheme.surfaceContainerHighest
-                    : theme.colorScheme.primaryContainer,
-                child: Text(
-                  '${summary.head}',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: empty
-                        ? theme.colorScheme.onSurfaceVariant
-                        : theme.colorScheme.onPrimaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  backgroundColor: empty
+                      ? theme.colorScheme.surfaceContainerHighest
+                      : theme.colorScheme.primaryContainer,
+                  child: Text(
+                    '${summary.head}',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: empty
+                          ? theme.colorScheme.onSurfaceVariant
+                          : theme.colorScheme.onPrimaryContainer,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      summary.paddock.name,
-                      style: theme.textTheme.titleMedium,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    if (empty)
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Text(
-                        'Empty',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      )
-                    else
-                      for (final mob in summary.mobs)
-                        ClassLine(
-                          mob.stockClass,
-                          text: '${mob.head} × ${mob.label}',
-                          iconSize: 16,
+                        summary.paddock.name,
+                        style: theme.textTheme.titleMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      if (empty)
+                        Text(
+                          'Empty',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
-                          maxLines: 1,
-                        ),
-                    const Spacer(),
-                    ListenableBuilder(
-                      listenable: settings,
-                      builder: (context, _) => Text(
-                        settings.areaUnit.format(summary.paddock.hectares),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        )
+                      else
+                        for (final mob in summary.mobs)
+                          ClassLine(
+                            mob.stockClass,
+                            text: '${mob.head} × ${mob.label}',
+                            iconSize: 16,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                          ),
+                      const Spacer(),
+                      ListenableBuilder(
+                        listenable: settings,
+                        builder: (context, _) => Text(
+                          settings.areaUnit.format(summary.paddock.hectares),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const Icon(Icons.chevron_right),
-            ],
+                const Icon(Icons.chevron_right),
+              ],
+            ),
           ),
         ),
       ),
