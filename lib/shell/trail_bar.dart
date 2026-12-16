@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 
 import 'breakpoints.dart';
+import 'focus_order.dart';
 
 /// One step of a page's trail: what it is, by its icon and name, and where.
 @immutable
@@ -50,7 +51,12 @@ class TrailBar extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FocusTraversalOrder(
+    order: FocusRegion.bar,
+    child: FocusTraversalGroup(child: _bar(context)),
+  );
+
+  Widget _bar(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (WindowSizeClass.fromWidth(constraints.maxWidth).usesFullTrail) {

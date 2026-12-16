@@ -84,7 +84,11 @@ lib/
                the theme gives every button while it is focused, and
                Ringed, the same around a list row, card or link, which no
                theme reaches, and OwnFocus, whether the focus is a row's
-               own rather than a button's within it; FullScreen, which a
+               own rather than a button's within it; FocusRegion, the
+               order Tab takes the rail, bar, page and bottom bar in, the
+               page as it is built (TreeOrderTraversalPolicy), and
+               RevealingTraversal, which scrolls the stop Tab reaches into
+               view either way; FullScreen, which a
                page offers and the shell honours while it is shown, putting
                the navigation away and, through a conditional import
                (`full_screen/system.dart`), the browser's or phone's bars

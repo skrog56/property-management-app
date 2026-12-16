@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:property_management_app/shell/adaptive_scaffold.dart';
+import 'package:property_management_app/shell/trail_bar.dart';
 
 const _destinations = [
   AppDestination(
@@ -176,6 +178,165 @@ void main() {
         await _pumpAtWidth(tester, width);
         expect(find.text('body'), findsOneWidget, reason: 'at ${width}px');
       }
+    });
+
+    group('Tab', () {
+      // Two columns whose buttons interleave down the page, as Home's do,
+      // and two panes, as the browsers have.
+      Widget column(String name, double gap) => Column(
+        children: [
+          SizedBox(height: gap),
+          TextButton(onPressed: () {}, child: Text('$name 1')),
+          const SizedBox(height: 200),
+          TextButton(onPressed: () {}, child: Text('$name 2')),
+        ],
+      );
+
+      /// What Tab reaches, from the first stop round to it again.
+      Future<List<String>> tabRound(WidgetTester tester, double width) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = Size(width, 900);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AdaptiveScaffold(
+              destinations: _destinations,
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
+              appBar: TrailBar(
+                [
+                  const Crumb(
+                    icon: Icons.verified,
+                    label: Text('Platform'),
+                    path: '/',
+                  ),
+                ],
+                actions: [
+                  BarAction(
+                    icon: Icons.download,
+                    label: 'Export',
+                    onPressed: (_) {},
+                  ),
+                ],
+              ),
+              title: 'App',
+              body: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: column('Left', 0)),
+                  Expanded(child: column('Right', 100)),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        String focused() {
+          final context = FocusManager.instance.primaryFocus!.context!;
+          final tip = context.findAncestorWidgetOfExactType<Tooltip>();
+          final texts = find.descendant(
+            of: find.byElementPredicate((e) => e == context),
+            matching: find.byType(Text),
+          );
+          return tip?.message ?? tester.widget<Text>(texts.first).data!;
+        }
+
+        final round = <String>[];
+        for (var i = 0; i < 20; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+          final now = focused();
+          if (round.isNotEmpty && now == round.first) break;
+          round.add(now);
+        }
+        return round;
+      }
+
+      testWidgets('goes rail, bar, then each column of the page in turn', (
+        tester,
+      ) async {
+        expect(await tabRound(tester, 1000), [
+          'Platform',
+          'Paddocks',
+          'About',
+          'Export',
+          'Left 1',
+          'Left 2',
+          'Right 1',
+          'Right 2',
+        ]);
+      });
+
+      testWidgets('brings the top of a scrolled page back into view', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(420, 900);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AdaptiveScaffold(
+              destinations: _destinations,
+              selectedIndex: 0,
+              onDestinationSelected: (_) {},
+              appBar: TrailBar([
+                const Crumb(
+                  icon: Icons.verified,
+                  label: Text('Platform'),
+                  path: '/',
+                ),
+              ]),
+              body: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    for (var i = 0; i < 30; i++)
+                      TextButton(onPressed: () {}, child: Text('Row $i')),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // Down the page, through the bottom bar and round to the top again.
+        bool onLast() =>
+            FocusManager.instance.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<Tooltip>()
+                ?.message ==
+            'About';
+        for (var i = 0; i < 40 && !onLast(); i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump();
+        }
+        expect(onLast(), isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+
+        final row = find.text('Row 0');
+        expect(Focus.of(tester.element(row)).hasPrimaryFocus, isTrue);
+        expect(
+          tester.getRect(row).top,
+          greaterThanOrEqualTo(
+            tester.getRect(find.byType(SingleChildScrollView)).top,
+          ),
+        );
+      });
+
+      testWidgets('goes bar, the page, then the bottom bar on a phone', (
+        tester,
+      ) async {
+        expect(await tabRound(tester, 420), [
+          'Export',
+          'Left 1',
+          'Left 2',
+          'Right 1',
+          'Right 2',
+          'Platform',
+          'Paddocks',
+          'About',
+        ]);
+      });
     });
 
     group('with secondary destinations', () {

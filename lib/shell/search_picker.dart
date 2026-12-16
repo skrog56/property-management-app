@@ -178,29 +178,36 @@ class _SearchPickerState<T> extends State<SearchPicker<T>> {
           null => null,
         },
         prefixIconConstraints: const BoxConstraints(),
-        // Null leaves the menu its own arrow. A clear button takes the
-        // place of it, so the arrow is drawn again beside it.
-        suffixIcon: widget.optional && chosen != null
-            ? Padding(
-                padding: const EdgeInsets.all(4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Clear',
-                      icon: const Icon(Icons.close),
-                      onPressed: () => _clear(menu),
-                    ),
-                    IconButton(
-                      isSelected: menu.isOpen,
-                      icon: const Icon(Icons.arrow_drop_down),
-                      selectedIcon: const Icon(Icons.arrow_drop_up),
-                      onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-                    ),
-                  ],
+        // The menu's own arrow has no name, and from the keys it is the only
+        // way to see every choice: the field opens the list only once typed
+        // in.
+        suffixIcon: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.optional && chosen != null)
+                IconButton(
+                  // Keyed, or the arrow's focus would pass to Clear as it
+                  // appears in front.
+                  key: const ValueKey('clear'),
+                  tooltip: 'Clear',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => _clear(menu),
                 ),
-              )
-            : null,
+              IconButton(
+                key: const ValueKey('arrow'),
+                tooltip: menu.isOpen ? 'Hide choices' : 'Show choices',
+                isSelected: menu.isOpen,
+                icon: const Icon(Icons.arrow_drop_down),
+                selectedIcon: const Icon(Icons.arrow_drop_up),
+                onPressed: empty
+                    ? null
+                    : () => menu.isOpen ? menu.close() : menu.open(),
+              ),
+            ],
+          ),
+        ),
       ),
       onSelected: (i) {
         if (i != null) _report(widget.entries[i].value);

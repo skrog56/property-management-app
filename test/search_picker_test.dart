@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:property_management_app/app/theme.dart';
 import 'package:property_management_app/data/app_database.dart';
@@ -302,6 +303,54 @@ void main() {
 
       expect(offered(tester), hasLength(classes.length));
     });
+  });
+
+  testWidgets('is opened and chosen from from the keys, by its named arrow', (
+    tester,
+  ) async {
+    final reported = await pumpPicker(tester);
+
+    // The field opens the list only once typed in, so the arrow comes next.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<Tooltip>()
+          ?.message,
+      'Show choices',
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(offered(tester), hasLength(classes.length));
+    expect(find.byTooltip('Hide choices'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    // Each entry passed through is chosen, as in a plain dropdown.
+    expect(reported.first, classes[1].id);
+    expect(find.byType(MenuItemButton).hitTestable(), findsNothing);
+  });
+
+  testWidgets('keeps the focus on its arrow as Clear appears', (tester) async {
+    await pumpPicker(tester, optional: true);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Clear'), findsOneWidget);
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<Tooltip>()
+          ?.message,
+      isNot('Clear'),
+    );
   });
 
   testWidgets('shows a value given before its entry has loaded', (

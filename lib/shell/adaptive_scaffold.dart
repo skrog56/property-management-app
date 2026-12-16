@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'breakpoints.dart';
+import 'focus_order.dart';
 import 'focus_ring.dart';
 
 /// A navigation target in the app shell.
@@ -61,68 +62,100 @@ class AdaptiveScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final sizeClass = WindowSizeClass.fromWidth(constraints.maxWidth);
+    // Tab finishes each region before the next, in [FocusRegion]'s order.
+    return RevealingTraversal(
+      child: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: LayoutBuilder(
+          builder: (context, constraints) =>
+              _layout(WindowSizeClass.fromWidth(constraints.maxWidth)),
+        ),
+      ),
+    );
+  }
 
-        if (sizeClass.usesBottomBar) {
-          return Scaffold(
-            appBar: fullScreen ? null : appBar,
-            body: body,
-            bottomNavigationBar: fullScreen
-                ? null
-                : _BottomBar(
-                    destinations: destinations,
-                    selectedIndex: selectedIndex,
-                    onDestinationSelected: onDestinationSelected,
-                  ),
-          );
-        }
+  static Widget _region(FocusOrder order, Widget child) => FocusTraversalOrder(
+    order: order,
+    child: FocusTraversalGroup(child: child),
+  );
 
-        final appTitle = title;
-        return Scaffold(
-          appBar: appTitle == null || fullScreen ? null : _Header(appTitle),
-          body: Row(
-            children: [
-              if (fullScreen)
-                const SizedBox.shrink()
-              else if (sizeClass.usesExtendedRail)
-                ExtendedRail(
+  /// The page goes as it is built, its bar first wherever the bar is.
+  static Widget _page(Widget child) => FocusTraversalOrder(
+    order: FocusRegion.page,
+    child: FocusTraversalGroup(
+      policy: OrderedTraversalPolicy(secondary: TreeOrderTraversalPolicy()),
+      child: child,
+    ),
+  );
+
+  Widget _layout(WindowSizeClass sizeClass) {
+    if (sizeClass.usesBottomBar) {
+      return Scaffold(
+        appBar: fullScreen ? null : appBar,
+        body: _page(body),
+        bottomNavigationBar: fullScreen
+            ? null
+            : _region(
+                FocusRegion.bottomBar,
+                _BottomBar(
                   destinations: destinations,
                   selectedIndex: selectedIndex,
                   onDestinationSelected: onDestinationSelected,
-                )
-              else
-                NavigationRail(
-                  selectedIndex: selectedIndex,
-                  onDestinationSelected: onDestinationSelected,
-                  labelType: NavigationRailLabelType.all,
-                  // A landscape phone is wide enough for the rail and too
-                  // short to show every destination.
-                  scrollable: true,
-                  destinations: [
-                    for (final d in destinations)
-                      NavigationRailDestination(
-                        icon: Icon(d.icon),
-                        selectedIcon: Icon(d.selectedIcon),
-                        label: Text(d.label),
-                      ),
-                  ],
                 ),
-              if (!fullScreen) const VerticalDivider(width: 1, thickness: 1),
-              // The bar sits beside the rail, over the content only, matching
-              // pages that draw their own. Keyed, so the rail going leaves it
-              // where it is.
-              Expanded(
-                key: const ValueKey('page'),
-                child: appBar == null || fullScreen
-                    ? body
-                    : Scaffold(appBar: appBar, body: body),
               ),
-            ],
+      );
+    }
+
+    final appTitle = title;
+    return Scaffold(
+      appBar: appTitle == null || fullScreen ? null : _Header(appTitle),
+      body: Row(
+        children: [
+          if (fullScreen)
+            const SizedBox.shrink()
+          else if (sizeClass.usesExtendedRail)
+            _region(
+              FocusRegion.navigation,
+              ExtendedRail(
+                destinations: destinations,
+                selectedIndex: selectedIndex,
+                onDestinationSelected: onDestinationSelected,
+              ),
+            )
+          else
+            _region(
+              FocusRegion.navigation,
+              NavigationRail(
+                selectedIndex: selectedIndex,
+                onDestinationSelected: onDestinationSelected,
+                labelType: NavigationRailLabelType.all,
+                // A landscape phone is wide enough for the rail and too
+                // short to show every destination.
+                scrollable: true,
+                destinations: [
+                  for (final d in destinations)
+                    NavigationRailDestination(
+                      icon: Icon(d.icon),
+                      selectedIcon: Icon(d.selectedIcon),
+                      label: Text(d.label),
+                    ),
+                ],
+              ),
+            ),
+          if (!fullScreen) const VerticalDivider(width: 1, thickness: 1),
+          // The bar sits beside the rail, over the content only, matching
+          // pages that draw their own. Keyed, so the rail going leaves it
+          // where it is.
+          Expanded(
+            key: const ValueKey('page'),
+            child: _page(
+              appBar == null || fullScreen
+                  ? body
+                  : Scaffold(appBar: appBar, body: body),
+            ),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }

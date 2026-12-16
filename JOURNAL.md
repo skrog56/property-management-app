@@ -7,6 +7,57 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — Re-auditing the keys
+
+With mob moves done, the session went back to its theme: the keyboard. A
+scratch test walked Tab through every page at 1300 and 400 wide, printing
+what took the focus and where it was. Each page could be reached, and
+nothing needed a pointer. The drag and reorder on Templates have menu
+equivalents, and a mob's drag on the map has *Move…*. But the order was
+poor in the shell, and that was the main finding.
+
+**Order.** Flutter's default policy sorts everything in a scope by reading
+order, which puts the page before the rail, since it was built first.
+Within a page it zigzags between side-by-side columns and panes, so Home
+went card, card in the next column, back again. Once Settings had
+scrolled, the sort started from whatever had scrolled furthest up, and the
+tabs at its top were never reached again. `AdaptiveScaffold` now makes the
+navigation, the bar and the page each a `FocusTraversalGroup`, ordered by
+`FocusRegion`. `TrailBar` wears its own order, because a browser's bar
+sits in a nested Scaffold, whose body Flutter builds before its bar. The
+page is sorted by `TreeOrderTraversalPolicy`, the order its widgets were
+built in. `WidgetOrderTraversalPolicy` was tried first, but it follows the
+order focus nodes attached, so the floating button, built at once, came
+before content that a stream filled a moment later.
+
+**Scrolling.** In the browser, Tab coming round from the bar into the page
+left the page where it was. Flutter scrolls a stop into view only the way
+Tab is going, so the stop at the top of a page scrolled down stayed out of
+sight. A request-focus callback on our groups didn't catch it, because the
+wrap is made by the policy of a scope above the shell's. `RevealingTraversal`
+wraps the Tab actions instead, and reveals wherever the focus lands, either
+way.
+
+**Smaller finds.**
+- Home's map preview was two stops: flutter_map's own node and the link.
+  The map now gets a node that can't take the focus.
+- The `SearchPicker` arrow was an unnamed button. It is kept as a Tab stop,
+  because the field opens its list only once typed in, so for the keys
+  the arrow is the only way to see every choice. Our own arrow, named,
+  replaces the menu's. In the browser that showed the focus jumping to
+  *Clear* when a choice brought it in, because the Row reused the arrow's
+  element. Both are keyed now.
+- The phone's round action button showed its label on hover and long
+  press, but not on focus.
+
+A popup menu opened with the mouse didn't answer the arrow keys when tried
+earlier in the session. It was not looked into, and remains open. Rating
+for the keyboard now: about 7/10. Everything is reachable, in a sensible
+order, with a ring. Still missing: skip links, shortcuts for common
+actions, and that menu.
+
+---
+
 ## 2026-12-16 — Move… for each mob
 
 Dragging a mob onto another paddock had no way in from the keys. Two

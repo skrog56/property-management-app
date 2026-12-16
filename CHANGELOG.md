@@ -560,6 +560,20 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Fixed
 
+- **Tab goes round the window a part at a time**: the rail, the page's bar,
+  then the page, or on a phone the bar, the page and the bottom bar. It
+  took the page by where things sat on screen, so on Home it went back and
+  forth across the columns, on Properties between the panes, and in
+  Settings it lost its place once the page had scrolled. It now finishes
+  each column or pane before the next.
+- **Tab brings what it reaches into view** when it comes round to the top of
+  a page scrolled down, which was left out of sight.
+- **The map on Home is one stop for Tab**, not two.
+- **A search list's arrow says what it does**, *Show choices* or *Hide
+  choices*, to a screen reader and on hover, and keeps the focus when a
+  choice puts *Clear* beside it.
+- **On a phone, the round action button shows its label while it has the
+  focus**, as it does while hovered or held.
 - **An intake from a paddock goes into it.** *Record movement* from a
   paddock left *Into* empty once the form was switched to an intake, or
   opened on one as the default kind, though it had the paddock in hand.

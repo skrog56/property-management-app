@@ -12,7 +12,7 @@ import 'map_tiles.dart';
 /// Every drawn property and paddock, held still over the chosen base, which
 /// opens the map when tapped. Paddocks are filled stocked or empty whatever
 /// the map is coloured by, so it needs no legend.
-class MapPreview extends StatelessWidget {
+class MapPreview extends StatefulWidget {
   const MapPreview({
     super.key,
     required this.map,
@@ -26,7 +26,23 @@ class MapPreview extends StatelessWidget {
   final VoidCallback onOpen;
 
   @override
+  State<MapPreview> createState() => _MapPreviewState();
+}
+
+class _MapPreviewState extends State<MapPreview> {
+  // flutter_map's own, which would otherwise be a second stop beside the
+  // preview's link.
+  final _mapNode = FocusNode(skipTraversal: true, canRequestFocus: false);
+
+  @override
+  void dispose() {
+    _mapNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final MapPreview(:map, :services, :onOpen) = widget;
     final extent = map.extent!;
     final settings = RepositoryScope.of(context).settings;
     final base = MapBase.of(settings);
@@ -61,9 +77,14 @@ class MapPreview extends StatelessWidget {
             ),
             backgroundColor: palette.background,
             // Still, so a drag scrolls Home rather than the map.
-            interactionOptions: const InteractionOptions(
+            interactionOptions: InteractionOptions(
               flags: InteractiveFlag.none,
-              keyboardOptions: KeyboardOptions.disabled(),
+              keyboardOptions: KeyboardOptions(
+                enableArrowKeysPanning: false,
+                performLeapTriggerDuration: null,
+                autofocus: false,
+                focusNode: _mapNode,
+              ),
             ),
           ),
           children: [

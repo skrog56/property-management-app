@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'breakpoints.dart';
 
 /// A page's floating action: a labelled pill, or on a compact window a circle
-/// that opens into the pill while hovered or long-pressed. The shapes come
+/// that opens into the pill while hovered, focused or long-pressed. The shapes come
 /// from the theme.
 class ActionButton extends StatefulWidget {
   const ActionButton({
@@ -44,12 +44,16 @@ class _ActionButtonState extends State<ActionButton>
 
   var _hovered = false;
   var _held = false;
+  var _focused = false;
 
   // Tracked apart, so releasing a mouse button over the pill leaves it open.
-  void _update({bool? hovered, bool? held}) {
+  void _update({bool? hovered, bool? held, bool? focused}) {
     _hovered = hovered ?? _hovered;
     _held = held ?? _held;
-    _hovered || _held ? _controller.forward() : _controller.reverse();
+    _focused = focused ?? _focused;
+    _hovered || _held || _focused
+        ? _controller.forward()
+        : _controller.reverse();
   }
 
   @override
@@ -79,44 +83,49 @@ class _ActionButtonState extends State<ActionButton>
 
     // Long press stands in for hover on touch, where a tooltip would only
     // repeat the label the button is about to show.
-    return MouseRegion(
-      onEnter: (_) => _update(hovered: true),
-      onExit: (_) => _update(hovered: false),
-      // A long press the system takes over, for a pulled-down shade or a call,
-      // ends in a pointer cancel, and once started it reports no end.
-      child: Listener(
-        onPointerCancel: (_) => _update(held: false),
-        child: GestureDetector(
-          onLongPressStart: (_) => _update(held: true),
-          onLongPressEnd: (_) => _update(held: false),
-          child: AnimatedBuilder(
-            animation: _reveal,
-            builder: (context, _) {
-              final t = _reveal.value;
-              return FloatingActionButton.extended(
-                heroTag: null,
-                isExtended: t > 0,
-                // Equal padding either side of the icon makes the closed
-                // button 56 square, which the stadium shape draws as a circle.
-                extendedPadding: EdgeInsetsDirectional.only(
-                  start: 16,
-                  end: lerpDouble(16, 20, t)!,
-                ),
-                extendedIconLabelSpacing: 8 * t,
-                icon: Icon(
-                  widget.icon,
-                  semanticLabel: t > 0 ? null : widget.label,
-                ),
-                label: ClipRect(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    widthFactor: t,
-                    child: Text(widget.label),
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) => _update(focused: focused),
+      child: MouseRegion(
+        onEnter: (_) => _update(hovered: true),
+        onExit: (_) => _update(hovered: false),
+        // A long press the system takes over, for a pulled-down shade or a call,
+        // ends in a pointer cancel, and once started it reports no end.
+        child: Listener(
+          onPointerCancel: (_) => _update(held: false),
+          child: GestureDetector(
+            onLongPressStart: (_) => _update(held: true),
+            onLongPressEnd: (_) => _update(held: false),
+            child: AnimatedBuilder(
+              animation: _reveal,
+              builder: (context, _) {
+                final t = _reveal.value;
+                return FloatingActionButton.extended(
+                  heroTag: null,
+                  isExtended: t > 0,
+                  // Equal padding either side of the icon makes the closed
+                  // button 56 square, which the stadium shape draws as a circle.
+                  extendedPadding: EdgeInsetsDirectional.only(
+                    start: 16,
+                    end: lerpDouble(16, 20, t)!,
                   ),
-                ),
-                onPressed: widget.onPressed,
-              );
-            },
+                  extendedIconLabelSpacing: 8 * t,
+                  icon: Icon(
+                    widget.icon,
+                    semanticLabel: t > 0 ? null : widget.label,
+                  ),
+                  label: ClipRect(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      widthFactor: t,
+                      child: Text(widget.label),
+                    ),
+                  ),
+                  onPressed: widget.onPressed,
+                );
+              },
+            ),
           ),
         ),
       ),

@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:property_management_app/app/theme.dart';
 import 'package:property_management_app/shell/action_button.dart';
@@ -46,6 +47,18 @@ void main() {
     _expectCircle(tester);
     expect(find.bySemanticsLabel('Record movement'), findsOneWidget);
     expect(_drawnShape(tester), isA<StadiumBorder>());
+  });
+
+  testWidgets('the focus opens the circle into the pill', (tester) async {
+    await _pump(tester, 420);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    _expectPill(tester);
+
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pumpAndSettle();
+    _expectCircle(tester);
   });
 
   testWidgets('hovering the circle opens it into the pill', (tester) async {

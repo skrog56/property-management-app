@@ -576,6 +576,24 @@ void main() {
       );
     });
 
+    testPage('the map preview is one stop for Tab', (tester) async {
+      await draw(await seed());
+      await pumpRouted(tester, repository: repo, location: '/', width: 1300);
+      bool inPreview() {
+        final context = FocusManager.instance.primaryFocus?.context;
+        return context?.findAncestorWidgetOfExactType<MapPreview>() != null;
+      }
+
+      for (var i = 0; i < 40 && !inPreview(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(inPreview(), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(inPreview(), isFalse);
+    });
+
     testPage('an empty install lays out without overflow at every width', (
       tester,
     ) async {
