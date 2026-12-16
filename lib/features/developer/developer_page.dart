@@ -384,9 +384,30 @@ class _DisplayTab extends StatelessWidget {
             const SizedBox(height: 8),
             SegmentedButton<double>(
               segments: const [
-                ButtonSegment(value: 1.0, label: Text('×1')),
-                ButtonSegment(value: 1.3, label: Text('×1.3')),
-                ButtonSegment(value: 2.0, label: Text('×2')),
+                ButtonSegment(
+                  value: 1.0,
+                  label: Ringed(
+                    fromAbove: true,
+                    shape: Ringed.link,
+                    child: Text('×1'),
+                  ),
+                ),
+                ButtonSegment(
+                  value: 1.3,
+                  label: Ringed(
+                    fromAbove: true,
+                    shape: Ringed.link,
+                    child: Text('×1.3'),
+                  ),
+                ),
+                ButtonSegment(
+                  value: 2.0,
+                  label: Ringed(
+                    fromAbove: true,
+                    shape: Ringed.link,
+                    child: Text('×2'),
+                  ),
+                ),
               ],
               selected: {settings.textScale},
               onSelectionChanged: (s) => settings.textScale = s.single,

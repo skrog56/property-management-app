@@ -348,7 +348,14 @@ class _SettingsTabState extends State<_SettingsTab> {
                   showSelectedIcon: false,
                   segments: [
                     for (final unit in AreaUnit.values)
-                      ButtonSegment(value: unit, label: Text(unit.label)),
+                      ButtonSegment(
+                        value: unit,
+                        label: Ringed(
+                          fromAbove: true,
+                          shape: Ringed.link,
+                          child: Text(unit.label),
+                        ),
+                      ),
                   ],
                   selected: {settings.areaUnit},
                   onSelectionChanged: (unit) =>
@@ -388,10 +395,28 @@ class _SettingsTabState extends State<_SettingsTab> {
                   segments: const [
                     ButtonSegment(
                       value: ThemeMode.system,
-                      label: Text('System'),
+                      label: Ringed(
+                        fromAbove: true,
+                        shape: Ringed.link,
+                        child: Text('System'),
+                      ),
                     ),
-                    ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      label: Ringed(
+                        fromAbove: true,
+                        shape: Ringed.link,
+                        child: Text('Light'),
+                      ),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      label: Ringed(
+                        fromAbove: true,
+                        shape: Ringed.link,
+                        child: Text('Dark'),
+                      ),
+                    ),
                   ],
                   selected: {settings.themeMode},
                   onSelectionChanged: (mode) =>

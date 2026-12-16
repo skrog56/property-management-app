@@ -430,8 +430,8 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Changed
 
-- **Every button, list row, card, link and tab that can be chosen
-  shows a ring while it has the focus**, the phone's navigation bar
+- **Every button, chip, segment, list row, card, link and tab that can
+  be chosen shows a ring while it has the focus**, the phone's navigation bar
   included, and the export's date fields show it as a
   text field does, so Tab can be followed through the app:
   Material's own highlight was a faint wash that was hard to find, above

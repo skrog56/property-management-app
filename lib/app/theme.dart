@@ -38,6 +38,20 @@ ThemeData buildTheme(Brightness brightness) {
         ),
       ),
     ),
+    // Centred on the edge, reaching in the 1 px a chip's own outline does,
+    // which its size allows for. Left null otherwise, for each kind of
+    // chip's own outline.
+    chipTheme: ChipThemeData(
+      side: WidgetStateBorderSide.resolveWith(
+        (states) => states.contains(WidgetState.focused)
+            ? BorderSide(
+                color: colors.primary,
+                width: 2,
+                strokeAlign: BorderSide.strokeAlignCenter,
+              )
+            : null,
+      ),
+    ),
     // A pill when labelled, and a circle when square, ringed when focused.
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       shape: WidgetStateOutlinedBorder.resolveWith(

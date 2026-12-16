@@ -17,9 +17,14 @@ ink, so the focused node is above the tab, not beneath it. `Ringed` takes
 and each tab is padded so the ring clears its label. Material's own wash
 still shows across the tab's width beneath it.
 
-Not yet ringed: segmented buttons, chips and dropdown fields. The fields
-take the focused border as text fields do; the segmented buttons and
-chips have Material's highlight.
+Then chips and segments. Chips take the ring from the theme, as buttons
+do, and it's centred on the chip's edge: a chip's size allows for its
+outline reaching 1 px in, and an outside ring, reaching none, made a
+focused chip 2 px narrower. The search bar's pill chips already had
+their own. A segmented button gives its segments a theme of its own,
+without the buttons' ring, so each segment's label is `Ringed`
+`fromAbove`, as a tab is. The ring is around the label, not the whole
+segment. Dropdown fields take the focused border, as text fields do.
 
 ## 2026-12-16 — Focus rings on rows and cards
 

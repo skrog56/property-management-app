@@ -238,4 +238,105 @@ void main() {
       expect(ringOf(tester, item(second)).width, 2);
     });
   }
+
+  testWidgets('every kind of chip is ringed while focused, and keeps its '
+      'size', (tester) async {
+    final theme = buildTheme(Brightness.light);
+    final chips = <String, Widget>{
+      'filter': FilterChip(label: const Text('filter'), onSelected: (_) {}),
+      'choice': ChoiceChip(
+        label: const Text('choice'),
+        selected: false,
+        onSelected: (_) {},
+      ),
+      'input': InputChip(label: const Text('input'), onPressed: () {}),
+      'action': ActionChip(label: const Text('action'), onPressed: () {}),
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          body: Column(
+            children: [
+              for (final MapEntry(:key, :value) in chips.entries)
+                KeyedSubtree(key: ValueKey(key), child: value),
+            ],
+          ),
+        ),
+      ),
+    );
+    BorderSide outline(String name) =>
+        (tester
+                    .widget<Material>(
+                      find
+                          .descendant(
+                            of: find.byKey(ValueKey(name)),
+                            matching: find.byType(Material),
+                          )
+                          .first,
+                    )
+                    .shape!
+                as OutlinedBorder)
+            .side;
+    final unfocused = {for (final name in chips.keys) name: outline(name)};
+    final sizes = {
+      for (final name in chips.keys)
+        name: tester.getSize(find.byKey(ValueKey(name))),
+    };
+
+    for (final name in chips.keys) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(outline(name).color, theme.colorScheme.primary, reason: name);
+      expect(outline(name).width, 2, reason: name);
+      expect(
+        tester.getSize(find.byKey(ValueKey(name))),
+        sizes[name],
+        reason: name,
+      );
+      for (final other in chips.keys.where((n) => n != name)) {
+        expect(outline(other), unfocused[other], reason: other);
+      }
+    }
+    // Each kind keeps its own outline while not focused.
+    expect(unfocused['filter']!.color, theme.colorScheme.outlineVariant);
+  });
+
+  testWidgets("a segmented button's segment is ringed while focused", (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: Scaffold(
+          body: SegmentedButton<int>(
+            segments: [
+              for (final (i, label) in ['One', 'Two'].indexed)
+                ButtonSegment(
+                  value: i,
+                  label: Ringed(
+                    fromAbove: true,
+                    shape: Ringed.link,
+                    child: Text(label),
+                  ),
+                ),
+            ],
+            selected: const {0},
+            onSelectionChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    BorderSide ring(String label) => ringOf(tester, find.text(label));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ring('One').width, 2);
+    expect(ring('Two').style, BorderStyle.none);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(ring('One').style, BorderStyle.none);
+    expect(ring('Two').width, 2);
+  });
 }

@@ -4,6 +4,7 @@ import '../../data/app_database.dart';
 import '../../data/livestock_repository.dart';
 import '../../data/tables.dart';
 import '../../data/tag_numbers.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/form_dialog.dart';
 import '../tags/tag_field.dart';
 import '../tags/tag_labels.dart';
@@ -531,7 +532,11 @@ class _MovementDialogState extends State<_MovementDialog> {
               for (final kind in recordableKinds)
                 ButtonSegment(
                   value: kind,
-                  icon: Icon(kind.icon),
+                  icon: Ringed(
+                    fromAbove: true,
+                    shape: Ringed.link,
+                    child: Icon(kind.icon),
+                  ),
                   tooltip: kind.label,
                 ),
             ],

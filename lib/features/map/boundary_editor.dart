@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import '../../data/app_settings.dart';
 import '../../data/boundary.dart';
 import '../../data/boundary_fit.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/form_dialog.dart';
 import 'boundary_draft.dart';
 import 'map_tiles.dart';
@@ -931,8 +932,22 @@ class MeasurePanel extends StatelessWidget {
             SegmentedButton<bool>(
               showSelectedIcon: false,
               segments: const [
-                ButtonSegment(value: false, label: Text('Distance')),
-                ButtonSegment(value: true, label: Text('Area')),
+                ButtonSegment(
+                  value: false,
+                  label: Ringed(
+                    fromAbove: true,
+                    shape: Ringed.link,
+                    child: Text('Distance'),
+                  ),
+                ),
+                ButtonSegment(
+                  value: true,
+                  label: Ringed(
+                    fromAbove: true,
+                    shape: Ringed.link,
+                    child: Text('Area'),
+                  ),
+                ),
               ],
               selected: {area},
               onSelectionChanged: (chosen) => onArea(chosen.single),

@@ -4,6 +4,7 @@ import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../data/tables.dart';
 import '../../data/tag_numbers.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/form_dialog.dart';
 import '../activity/activity_page.dart';
 import 'tag_labels.dart';
@@ -242,7 +243,14 @@ class _ReplaceDialogState extends State<_ReplaceDialog> {
         SegmentedButton<TagScheme>(
           segments: [
             for (final scheme in TagScheme.values)
-              ButtonSegment(value: scheme, label: Text(scheme.label)),
+              ButtonSegment(
+                value: scheme,
+                label: Ringed(
+                  fromAbove: true,
+                  shape: Ringed.link,
+                  child: Text(scheme.label),
+                ),
+              ),
           ],
           selected: {_scheme},
           onSelectionChanged: (s) => setState(() {
