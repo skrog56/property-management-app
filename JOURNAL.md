@@ -7,6 +7,20 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — Rings on the phone's bar and the Settings tabs
+
+A `NavigationBar` takes any widget as a destination, so each is a
+`Ringed` around its `NavigationDestination`, ringed across its share of
+the bar. A `TabBar` is the other way about: it wraps each tab in its own
+ink, so the focused node is above the tab, not beneath it. `Ringed` takes
+`fromAbove` for that, ringing while the focus is the node it sits in,
+and each tab is padded so the ring clears its label. Material's own wash
+still shows across the tab's width beneath it.
+
+Not yet ringed: segmented buttons, chips and dropdown fields. The fields
+take the focused border as text fields do; the segmented buttons and
+chips have Material's highlight.
+
 ## 2026-12-16 — Focus rings on rows and cards
 
 Rows and cards can't be ringed from the theme: neither `ListTile` nor

@@ -17,6 +17,7 @@ class Ringed extends StatelessWidget {
     super.key,
     this.shape = card,
     this.halo = false,
+    this.fromAbove = false,
     required this.child,
   });
 
@@ -42,6 +43,10 @@ class Ringed extends StatelessWidget {
   /// may not stand out from.
   final bool halo;
 
+  /// Whether [child] is inside what takes the focus rather than around it,
+  /// as a tab is inside the ink a [TabBar] gives it.
+  final bool fromAbove;
+
   final Widget child;
 
   @override
@@ -53,6 +58,7 @@ class Ringed extends StatelessWidget {
       ),
     );
     return OwnFocus(
+      fromAbove: fromAbove,
       builder: (context, focused) => DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: edge(
@@ -72,9 +78,11 @@ class Ringed extends StatelessWidget {
 
 /// Builds with whether the focus is the built row's own: the first node
 /// beneath, not a button within the row, which a row's `onFocusChange`
-/// can't tell apart.
+/// can't tell apart. Or, [fromAbove], the node it is built within.
 class OwnFocus extends StatefulWidget {
-  const OwnFocus({super.key, required this.builder});
+  const OwnFocus({super.key, this.fromAbove = false, required this.builder});
+
+  final bool fromAbove;
 
   final Widget Function(BuildContext context, bool focused) builder;
 
@@ -100,7 +108,11 @@ class _OwnFocusState extends State<OwnFocus> {
   }
 
   void _check() {
-    final focused = FocusManager.instance.primaryFocus?.parent == _around;
+    final primary = FocusManager.instance.primaryFocus;
+    final focused = widget.fromAbove
+        ? primary != null &&
+              primary == Focus.maybeOf(context, createDependency: false)
+        : primary?.parent == _around;
     if (focused != _focused) setState(() => _focused = focused);
   }
 

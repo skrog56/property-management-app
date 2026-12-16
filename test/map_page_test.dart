@@ -133,8 +133,13 @@ void main() {
     final bar = find.byType(NavigationBar);
     expect(
       [
-        for (final d in tester.widget<NavigationBar>(bar).destinations)
-          (d as NavigationDestination).label,
+        for (final d in tester.widgetList<NavigationDestination>(
+          find.descendant(
+            of: bar,
+            matching: find.byType(NavigationDestination),
+          ),
+        ))
+          d.label,
       ],
       ['Home', 'Properties', 'Map', 'Activity', 'More'],
     );

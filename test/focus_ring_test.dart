@@ -207,4 +207,35 @@ void main() {
     expect(ring.width, 2);
     expect(ring.strokeAlign, BorderSide.strokeAlignOutside);
   });
+
+  for (final (name, location, width, bar, first, second) in [
+    ("a phone's bar", '/', 360.0, NavigationBar, 'Home', 'Properties'),
+    ("Settings' tabs", '/settings', 1300.0, TabBar, 'Settings', 'Data'),
+  ]) {
+    testPage('$name is ringed where the focus is', (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      await pumpRouted(
+        tester,
+        repository: LivestockRepository(db),
+        location: location,
+        width: width,
+      );
+      Finder item(String label) =>
+          find.descendant(of: find.byType(bar), matching: find.text(label));
+
+      expect(ringOf(tester, item(first)), BorderSide.none);
+      for (var i = 0; i < 40 && ringOf(tester, item(first)).width != 2; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(ringOf(tester, item(first)).width, 2);
+      expect(ringOf(tester, item(second)), BorderSide.none);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(ringOf(tester, item(first)), BorderSide.none);
+      expect(ringOf(tester, item(second)).width, 2);
+    });
+  }
 }

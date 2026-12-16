@@ -172,15 +172,19 @@ class _BottomBar extends StatelessWidget {
       ),
       destinations: [
         for (final i in primary)
-          NavigationDestination(
-            icon: Icon(destinations[i].icon),
-            selectedIcon: Icon(destinations[i].selectedIcon),
-            label: destinations[i].label,
+          Ringed(
+            child: NavigationDestination(
+              icon: Icon(destinations[i].icon),
+              selectedIcon: Icon(destinations[i].selectedIcon),
+              label: destinations[i].label,
+            ),
           ),
         if (secondary.isNotEmpty)
-          const NavigationDestination(
-            icon: Icon(Icons.more_horiz),
-            label: 'More',
+          const Ringed(
+            child: NavigationDestination(
+              icon: Icon(Icons.more_horiz),
+              label: 'More',
+            ),
           ),
       ],
     );

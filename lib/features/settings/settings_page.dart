@@ -82,9 +82,15 @@ class _SettingsPageState extends State<SettingsPage>
       children: [
         TabBar(
           controller: _tabs,
-          tabs: const [
-            Tab(text: 'Settings'),
-            Tab(text: 'Data'),
+          tabs: [
+            for (final label in ['Settings', 'Data'])
+              Ringed(
+                fromAbove: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Tab(text: label),
+                ),
+              ),
           ],
         ),
         Expanded(
