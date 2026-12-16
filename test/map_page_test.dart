@@ -16,6 +16,7 @@ import 'package:property_management_app/data/boundary.dart';
 import 'package:property_management_app/data/boundary_fit.dart';
 import 'package:property_management_app/data/livestock_repository.dart';
 import 'package:property_management_app/data/tables.dart';
+import 'package:property_management_app/shell/form_dialog.dart';
 import 'package:property_management_app/shell/trail_bar.dart';
 import 'package:property_management_app/features/map/boundary_draft.dart';
 import 'package:property_management_app/features/map/boundary_editor.dart';
@@ -193,8 +194,8 @@ void main() {
       expect(chosenOn(tester), PropertyItem(property));
       await tester.tapAt(onScreen(tester, northFlatMiddle));
       await settle(tester);
-      if (width < 600) {
-        // Its details start short on a phone, and the whole map's height
+      if (find.bySemanticsLabel('Resize details').evaluate().isNotEmpty) {
+        // Its details start short in a sheet, and the whole map's height
         // a tap away.
         await tester.tap(find.bySemanticsLabel('Resize details'));
         await settle(tester);
@@ -765,6 +766,47 @@ void main() {
     await settle(tester);
 
     expect(location(router), paddockPath(property, northFlat));
+  });
+
+  for (final width in [360.0, 1300.0]) {
+    testPage("a paddock's details record a movement from it at $width dp", (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: width,
+      );
+
+      final record = find.widgetWithText(OutlinedButton, 'Record movement');
+      await tester.ensureVisible(record);
+      await tester.pump();
+      await tester.tap(record);
+      await settle(tester);
+
+      final form = find.byType(FormDialog);
+      expect(form, findsOneWidget);
+      expect(
+        find.descendant(of: form, matching: find.text('Record movement')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: form, matching: find.text('North Flat')),
+        findsOneWidget,
+      );
+    });
+  }
+
+  testPage("a property's details have no movement to record", (tester) async {
+    await pumpRouted(
+      tester,
+      repository: repo,
+      location: '/map?property=$property',
+      width: 1300,
+    );
+    expect(find.text('Open property'), findsOneWidget);
+    expect(find.text('Record movement'), findsNothing);
   });
 
   testPage('choosing something undrawn leaves the camera where it is', (

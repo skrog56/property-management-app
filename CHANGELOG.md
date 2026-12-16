@@ -82,7 +82,9 @@ same commit — a deliberate act, never a side effect of another change.
     window, in a panel that *Hide panel*, boxed with *Full screen* at the
     top of the map's controls, slides
     away for the map's whole width, and that stays away until shown again.
-    They include a link to its page and *Remove boundary*. A tap
+    They include a link to its page and *Remove boundary*, and a
+    paddock's *Record movement*, which opens the movement form with that
+    paddock filled in, as its page's does. A tap
     off every shape clears the choice. A tap inside a property chooses the
     property first and the paddock under it second, so a property its
     paddocks cover edge to edge is still a tap away; once a paddock is

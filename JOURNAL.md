@@ -7,6 +7,24 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — Recording a movement from the map
+
+The first of the plan's "Beyond 9" items. A paddock's details on the map
+have *Record movement*, which opens the movement form with the paddock
+filled in, the same call as its page's button. The plan named it *Move
+stock*; it's labelled as everywhere else, since the form opens on the
+default kind and records any of four. A property's details have none: the
+form would only have its property filled in. Dragging a mob onto another
+paddock is the richer version, still open.
+
+Three buttons don't fit one row in the details. On a phone, *Open
+paddock* and *Record movement* share the first and the draw button wraps
+to a second, all inside the sheet's first stop; in the side panel each
+takes a row. At 800 dp the first mob line now falls below the sheet's
+first stop, so the test of a second tap opens the sheet fully wherever
+the details are a sheet. If that grows crowded, *Redraw boundary* could
+join *Remove boundary* in the details' menu once a paddock is drawn.
+
 ## 2026-12-16 — Rings on the phone's bar and the Settings tabs
 
 A `NavigationBar` takes any widget as a destination, so each is a

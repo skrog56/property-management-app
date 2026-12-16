@@ -10,6 +10,7 @@ import '../properties/paddock_page.dart';
 import '../properties/paths.dart';
 import '../properties/property_page.dart';
 import '../templates/class_line.dart';
+import '../transfers/movement_dialog.dart';
 import 'farm_map.dart';
 
 /// What is chosen on the map, beside it or below it, or with nothing chosen an
@@ -119,6 +120,16 @@ class _PaddockDetails extends StatelessWidget {
         icon: const Icon(Icons.open_in_new),
         label: const Text('Open paddock'),
       ),
+      record: OutlinedButton.icon(
+        onPressed: () => showMovementDialog(
+          context,
+          repository: repository,
+          propertyId: paddock.property.id,
+          fromPaddockId: paddock.id,
+        ),
+        icon: const Icon(Icons.swap_horiz),
+        label: const Text('Record movement'),
+      ),
       children: [
         if (mobs.isEmpty)
           Text(
@@ -222,6 +233,7 @@ class _Details extends StatelessWidget {
     required this.open,
     required this.children,
     this.onSubtitle,
+    this.record,
   });
 
   final IconData icon;
@@ -235,6 +247,9 @@ class _Details extends StatelessWidget {
   final VoidCallback onDraw;
   final VoidCallback? onRemoveBoundary;
   final Widget open;
+
+  /// Opens the movement form on what is chosen.
+  final Widget? record;
   final List<Widget> children;
 
   @override
@@ -319,6 +334,7 @@ class _Details extends StatelessWidget {
             runSpacing: 8,
             children: [
               open,
+              ?record,
               OutlinedButton.icon(
                 onPressed: onDraw,
                 icon: const Icon(Icons.draw_outlined),
