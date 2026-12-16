@@ -4688,10 +4688,11 @@ class $$PropertiesTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (paddocksRefs)
-                    await $_getPrefetchedData<
+                    await $_getPrefetchedDataByColumns<
                       Property,
                       $PropertiesTable,
-                      Paddock
+                      Paddock,
+                      $PaddocksTable
                     >(
                       currentTable: table,
                       referencedTable: $$PropertiesTableReferences
@@ -4702,8 +4703,8 @@ class $$PropertiesTableTableManager
                             table,
                             p0,
                           ).paddocksRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.propertyId == item.id),
+                      currentColumn: 'id',
+                      referencedColumn: 'property_id',
                       typedResults: items,
                     ),
                 ];
@@ -5231,10 +5232,11 @@ class $$PaddocksTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (movementsOut)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Paddock,
                           $PaddocksTable,
-                          Movement
+                          Movement,
+                          $MovementsTable
                         >(
                           currentTable: table,
                           referencedTable: $$PaddocksTableReferences
@@ -5245,17 +5247,16 @@ class $$PaddocksTableTableManager
                                 table,
                                 p0,
                               ).movementsOut,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.fromPaddockId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'from_paddock_id',
                           typedResults: items,
                         ),
                       if (movementsIn)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Paddock,
                           $PaddocksTable,
-                          Movement
+                          Movement,
+                          $MovementsTable
                         >(
                           currentTable: table,
                           referencedTable: $$PaddocksTableReferences
@@ -5266,10 +5267,8 @@ class $$PaddocksTableTableManager
                                 table,
                                 p0,
                               ).movementsIn,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.toPaddockId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'to_paddock_id',
                           typedResults: items,
                         ),
                     ];
@@ -5621,10 +5620,11 @@ class $$TemplatesTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (livestockClassesRefs)
-                    await $_getPrefetchedData<
+                    await $_getPrefetchedDataByColumns<
                       Template,
                       $TemplatesTable,
-                      LivestockClass
+                      LivestockClass,
+                      $LivestockClassesTable
                     >(
                       currentTable: table,
                       referencedTable: $$TemplatesTableReferences
@@ -5635,8 +5635,8 @@ class $$TemplatesTableTableManager
                             table,
                             p0,
                           ).livestockClassesRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.templateId == item.id),
+                      currentColumn: 'id',
+                      referencedColumn: 'template_id',
                       typedResults: items,
                     ),
                 ];
@@ -6234,10 +6234,11 @@ class $$LivestockClassesTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (movementsOut)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           LivestockClass,
                           $LivestockClassesTable,
-                          Movement
+                          Movement,
+                          $MovementsTable
                         >(
                           currentTable: table,
                           referencedTable: $$LivestockClassesTableReferences
@@ -6248,17 +6249,16 @@ class $$LivestockClassesTableTableManager
                                 table,
                                 p0,
                               ).movementsOut,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.fromClassId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'from_class_id',
                           typedResults: items,
                         ),
                       if (movementsIn)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           LivestockClass,
                           $LivestockClassesTable,
-                          Movement
+                          Movement,
+                          $MovementsTable
                         >(
                           currentTable: table,
                           referencedTable: $$LivestockClassesTableReferences
@@ -6269,10 +6269,8 @@ class $$LivestockClassesTableTableManager
                                 table,
                                 p0,
                               ).movementsIn,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.toClassId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'to_class_id',
                           typedResults: items,
                         ),
                     ];
@@ -7116,10 +7114,11 @@ class $$MovementsTableTableManager
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (movementTagsRefs)
-                        await $_getPrefetchedData<
+                        await $_getPrefetchedDataByColumns<
                           Movement,
                           $MovementsTable,
-                          MovementTag
+                          MovementTag,
+                          $MovementTagsTable
                         >(
                           currentTable: table,
                           referencedTable: $$MovementsTableReferences
@@ -7130,10 +7129,8 @@ class $$MovementsTableTableManager
                                 table,
                                 p0,
                               ).movementTagsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.movementId == item.id,
-                              ),
+                          currentColumn: 'id',
+                          referencedColumn: 'movement_id',
                           typedResults: items,
                         ),
                     ];
@@ -7449,10 +7446,11 @@ class $$LivestockTagsTableTableManager
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (movementTagsRefs)
-                    await $_getPrefetchedData<
+                    await $_getPrefetchedDataByColumns<
                       LivestockTag,
                       $LivestockTagsTable,
-                      MovementTag
+                      MovementTag,
+                      $MovementTagsTable
                     >(
                       currentTable: table,
                       referencedTable: $$LivestockTagsTableReferences
@@ -7463,8 +7461,8 @@ class $$LivestockTagsTableTableManager
                             table,
                             p0,
                           ).movementTagsRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.tagId == item.id),
+                      currentColumn: 'id',
+                      referencedColumn: 'tag_id',
                       typedResults: items,
                     ),
                 ];

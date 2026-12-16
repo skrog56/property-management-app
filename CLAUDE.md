@@ -445,6 +445,11 @@ reach for them without reopening the decision:
 since 2024 and needs an `xml` older than `pdf` accepts. The workbook is
 written by hand in `export_formats.dart` and zipped with `archive`.
 
+**`drift` must stay at `^2.36.0` or later**, with its `web/` files from the
+same release. 2.35.0 left a transaction's writes unsaved in the browser
+until a later write outside one, so a movement was lost if the tab closed
+first; 2.35.1 fixed it.
+
 **`geolocator` must stay at `^14.1.2`.** Linux arrived in 14.0.2, through
 GeoClue, which holds `dbus` at 0.7. Left to choose, pub took 14.0.1 to keep
 a newer `dbus`, and the lock showed no Linux package at all: check for

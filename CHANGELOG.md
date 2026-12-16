@@ -555,6 +555,11 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Fixed
 
+- **In a browser, movements are no longer lost when the tab closes.** A
+  movement, tag event, drawn boundary or template edit could stay unsaved
+  until something else was saved after it, and was gone if the tab was
+  closed or reloaded first. drift is upgraded to 2.36.0, which saves each
+  as it is made. Phones and desktops were never affected.
 - **Tab goes through the map's controls before the panel beside it.** On a
   wide window, Tab went back and forth between the two, a control then a
   panel button, row by row.

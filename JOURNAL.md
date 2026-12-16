@@ -7,6 +7,41 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — Movements lost in the browser: drift 2.35.0
+
+The intakes that vanished on reload while checking the mob drag weren't
+the browser tool's doing. On the web, the database lives in drift's worker
+as an in-memory file, copied to IndexedDB only when drift flushes, and
+drift 2.35.0 flushed after a statement only when it ran outside a
+transaction. A transaction's own `COMMIT` runs while drift still counts
+the transaction open, so its writes waited for the next plain write to
+carry them. `record` runs in a transaction, as do tag events,
+`setBoundaries` and the template edits; creating a property or paddock is
+a plain insert. So the paddocks survived and the intakes didn't, and
+whether a movement lasted depended on what happened to be saved next and
+whether the worker outlived the page: a reload sometimes keeps the shared
+worker alive long enough for the new page to flush it.
+
+drift 2.35.1 fixed it upstream (#3864). The constraint already allowed it;
+only the lock held 2.35.0. Upgraded to 2.36.0, constraints raised so a
+fresh resolve can't fall back, and `web/drift_worker.js` and
+`web/sqlite3.wasm` replaced from the 2.36.0 release, since the fix is in
+the worker, not the app. The regenerated code changed only where 2.36.0
+fixed `withReferences` prefetching. Checked in Chrome with the tab closed
+between recording and looking, which is what makes it reliable: on the old
+build an intake was gone, on the new one it stayed. A port the browser had
+served before kept its cached 2.35.0 worker through a hard reload, so the
+new build was checked on one that fetched the new worker, per the server's
+log.
+
+The deployed site has had this since the web build began storing through
+the worker. With no real users, nothing is known to be lost. Still open:
+the web build runs drift's shared-worker IndexedDB mode because neither
+the local server nor Vercel sends cross-origin isolation headers. With
+them, drift can use OPFS instead, but they also restrict what the page
+may load from other origins, so the map's tiles and place search would
+need checking first. Not tried.
+
 ## 2026-12-16 — Dragging a mob onto another paddock
 
 The richer version of moving stock from the map. Each mob line in a
