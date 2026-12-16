@@ -100,18 +100,28 @@ enum MapBase {
   /// The credit each server's terms ask for, left open for at least the five
   /// seconds OpenStreetMap's do, naming the place names' sources while
   /// [placeNames] are drawn.
-  Widget attribution({bool placeNames = true}) =>
-      MapCredit(base: this, placeNames: placeNames);
+  Widget attribution({
+    bool placeNames = true,
+    Duration openFor = MapCredit.opening,
+  }) => MapCredit(base: this, placeNames: placeNames, openFor: openFor);
 }
 
 /// [MapBase.attribution]: flutter_map's `ExpandableAttributionLayer` as it
 /// looks and behaves, but with a button and link the keys can reach, which
 /// its own are not.
 class MapCredit extends StatefulWidget {
-  const MapCredit({super.key, required this.base, this.placeNames = true});
+  const MapCredit({
+    super.key,
+    required this.base,
+    this.placeNames = true,
+    this.openFor = opening,
+  });
 
   final MapBase base;
   final bool placeNames;
+
+  /// How long it stays open at first, or folded from the start if none.
+  final Duration openFor;
 
   /// How long it stays open at first, whatever the map does.
   static const opening = Duration(seconds: 6);
@@ -121,14 +131,14 @@ class MapCredit extends StatefulWidget {
 }
 
 class _MapCreditState extends State<MapCredit> {
-  bool _open = true;
-  late final Timer _opening;
+  late bool _open = widget.openFor > Duration.zero;
+  Timer? _opening;
   StreamSubscription<MapEvent>? _moves;
 
   @override
   void initState() {
     super.initState();
-    _opening = Timer(MapCredit.opening, () => _show(false));
+    if (_open) _opening = Timer(widget.openFor, () => _show(false));
   }
 
   @override
@@ -137,7 +147,7 @@ class _MapCreditState extends State<MapCredit> {
     // Once open long enough, a hand on the map puts it away.
     _moves ??= MapController.maybeOf(context)?.mapEventStream.listen((event) {
       if (_open &&
-          !_opening.isActive &&
+          !(_opening?.isActive ?? false) &&
           ExpandableAttributionLayer.defaultMinimizeOnMapEvent(event)) {
         _show(false);
       }
@@ -146,7 +156,7 @@ class _MapCreditState extends State<MapCredit> {
 
   @override
   void dispose() {
-    _opening.cancel();
+    _opening?.cancel();
     _moves?.cancel();
     super.dispose();
   }

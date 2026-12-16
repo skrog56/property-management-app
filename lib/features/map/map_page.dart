@@ -150,6 +150,13 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// The map is ready for [_camera] to move it.
   bool _ready = false;
 
+  /// Whether the map made next fits what is chosen, rather than opening
+  /// where the last left off.
+  bool _fitOnMake = false;
+
+  /// When the map's credit first opened.
+  DateTime? _creditFrom;
+
   /// What is chosen, and whether it is being drawn. Held here rather than in
   /// the URL, which only carries a link from another page in.
   MapItem? _chosen;
@@ -226,6 +233,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// the map, where it already is.
   void _go(MapItem? item, {MapDraw? draw, bool fit = true, bool build = true}) {
     final moved = item != _chosen;
+    final wasEditing = _editing != null;
     void apply() {
       final redraw = draw != _draw;
       _chosen = item;
@@ -236,7 +244,13 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
 
     build ? setState(apply) : apply();
     if (moved && fit) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _fitChosen());
+      // A map made anew for drawing fits itself once it knows its size,
+      // under the banner; one fitted now would go by the size it had.
+      if (wasEditing != (_drawing || _measure != null)) {
+        _fitOnMake = true;
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _fitChosen());
+      }
     }
     _aimSoon();
   }
@@ -470,15 +484,24 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           ),
         };
         _go(item, fit: false);
-        // As it would be fitted, but with where its label goes under the
-        // crosshair: an L-shaped paddock's middle may be outside it.
-        final zoom = _fit(extent).fit(_camera.camera).zoom;
-        _aimAt(
-          const PolygonLabelPlacementCalculator.polylabel()(
-            Polygon(points: shape.corners),
-          ),
-          zoom: zoom,
+        // Where its label goes under the crosshair, not its middle, which
+        // may be outside an L-shaped paddock; zoomed out until all of it
+        // is in sight around that. Once built, as on a phone choosing it
+        // brings up the sheet, and the crosshair rises above it.
+        final at = const PolygonLabelPlacementCalculator.polylabel()(
+          Polygon(points: shape.corners),
         );
+        final e = extent!;
+        final around = LatLngBounds.fromPoints([
+          e.southWest,
+          e.northEast,
+          LatLng(2 * at.latitude - e.south, 2 * at.longitude - e.west),
+          LatLng(2 * at.latitude - e.north, 2 * at.longitude - e.east),
+        ]);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _chosen != item) return;
+          _aimAt(at, zoom: _fit(around).fit(_camera.camera).zoom);
+        });
       default:
         return false;
     }
@@ -1597,10 +1620,22 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           ),
     ];
 
+    // Made anew as drawing or measuring starts and ends: flutter_map loses
+    // taps once its double-tap delay changes under it. Each after the first
+    // opens where the last left off, or the first size it is given, with
+    // the banner's height taken off, fits it back to where the page opened.
+    final fitting = !_ready || _fitOnMake;
     final flutterMap = FlutterMap(
+      key: ValueKey(editing != null),
       mapController: _camera,
       options: MapOptions(
-        initialCameraFit: _fit(_focus(map) ?? map.extent),
+        initialCameraFit: fitting ? _fit(_focus(map) ?? map.extent) : null,
+        initialCenter: fitting
+            ? const MapOptions().initialCenter
+            : _camera.camera.center,
+        initialZoom: fitting
+            ? const MapOptions().initialZoom
+            : _camera.camera.zoom,
         minZoom: _farthest,
         maxZoom: _deepest,
         backgroundColor: palette.background,
@@ -1625,7 +1660,10 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           if (editing == null) return _tap(null);
           editing.add(snapToGuides(editing.guides, at, _camera.camera));
         },
-        onMapReady: () => _ready = true,
+        onMapReady: () {
+          _ready = true;
+          _fitOnMake = false;
+        },
         // A hand on the map takes over from a glide.
         onMapEvent: (event) {
           if (event.source != MapEventSource.mapController) _glide.stop();
@@ -1844,6 +1882,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
           _clearOfSheet(
             base.attribution(
               placeNames: MapBase.placeNamesOf(_repository!.settings),
+              // Only what is left of its time open: the map made anew
+              // doesn't open it again.
+              openFor:
+                  MapCredit.opening -
+                  DateTime.now().difference(_creditFrom ??= DateTime.now()),
             ),
           ),
       ],

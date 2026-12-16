@@ -30,7 +30,36 @@ toggle is an `IconButton` and its link a `TextButton` merged with link
 semantics, so a screen reader hears one link, and both draw a ring when
 focused. On Home the preview's credit is reachable the same way.
 
-Not yet tried by hand. That closes the keyboard review's list.
+That closes the keyboard review's list.
+
+Trying it by hand in Chrome turned up two more things. Stepping to a C-shaped
+property with ] put its polylabel under the crosshair at the zoom that fits
+its bounds, so half the C was off screen; it now zooms out until the whole
+shape is in sight around that point. On a phone it aimed before the sheet
+came up, since the sheet shows only once something is chosen, which left
+most of the C under it; it aims once the sheet is there.
+
+And starting to draw a new property threw the camera back to where the page
+had opened, all of Australia on an empty farm. The map is made anew when
+drawing or measuring starts and ends, since its wrapper changes, and a new
+flutter_map applies its `initialCameraFit` the first time it is given a size.
+Drawing adds the banner above it, a new size, so the fit ran; measuring adds
+none, so it escaped. Keeping the map instead, with the wrapper always there,
+broke every tap while drawing: flutter_map's tap detector loses taps once its
+double-tap delay changes under it, and that delay changes with whether double
+tap zooms, which drawing turns off. So the map is made anew on purpose,
+keyed by whether it is editing, and each one after the first opens on the
+camera the last left, or, when the same change chose something to go to (a
+new paddock goes to its property), fits that itself at its real size. A fit
+started before then would go by the taller map, and the banner would hide
+its foot. The credit is told what is left of its six seconds, so a new map
+doesn't open it again.
+
+By hand, in a focus-logging build: Tab runs from the search through the
+map's controls to the credit's button, its link when open, the sheet's top
+on a phone, then the panel; Enter opens the credit; Space and the arrows
+move the sheet, its ring showing throughout. Before this, starting a new
+property on an empty farm went to the whole of Australia; now it stays.
 
 ## 2026-12-16 — Choosing a shape from the keyboard
 

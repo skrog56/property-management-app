@@ -1495,6 +1495,30 @@ void main() {
       expect(camera(tester).zoom, closeTo(start.zoom, 1e-9));
     });
 
+    testPage('drawing or measuring leaves the camera where it is', (
+      tester,
+    ) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+      await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await settle(tester);
+      final before = camera(tester);
+
+      await tester.tap(find.byTooltip('Measure'));
+      await settle(tester);
+      expect(camera(tester).zoom, closeTo(before.zoom, 1e-9));
+      expect(camera(tester).center, before.center);
+
+      await tester.tap(find.byTooltip('Stop measuring'));
+      await settle(tester);
+      expect(camera(tester).zoom, closeTo(before.zoom, 1e-9));
+      expect(camera(tester).center, before.center);
+
+      await add(tester, 'New property');
+      expect(camera(tester).zoom, closeTo(before.zoom, 1e-9));
+      expect(camera(tester).center, before.center);
+    });
+
     testPage('the map shows its focus once a key moves it, not a click', (
       tester,
     ) async {
@@ -1762,15 +1786,12 @@ void main() {
       expect(find.text('Press Space to choose'), findsNothing);
     });
 
-    testPage('a shape whose middle is outside it is brought in all the same', (
-      tester,
-    ) async {
-      // A C, open to the east, a degree from the rest: the middle of its
-      // bounds is in the gap.
-      final hook = await repo.createProperty('Hook');
-      await repo.setPropertyBoundary(
-        hook,
-        Boundary([
+    for (final width in [360.0, 1300.0]) {
+      testPage('a shape whose middle is outside it is brought in all the same '
+          'at $width dp', (tester) async {
+        // A C, open to the east, a degree from the rest: the middle of its
+        // bounds is in the gap.
+        final c = [
           LatLng(_south + 1, _west + 1),
           LatLng(_south + 1, _west + 1.03),
           LatLng(_south + 1.01, _west + 1.03),
@@ -1779,30 +1800,81 @@ void main() {
           LatLng(_south + 1.02, _west + 1.03),
           LatLng(_south + 1.03, _west + 1.03),
           LatLng(_south + 1.03, _west + 1),
-        ]),
-      );
-      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+        ];
+        final hook = await repo.createProperty('Hook');
+        await repo.setPropertyBoundary(hook, Boundary(c));
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map',
+          width: width,
+        );
 
-      for (var i = 0; i < 5 && chosenOn(tester) != PropertyItem(hook); i++) {
-        await press(tester, LogicalKeyboardKey.bracketRight);
-      }
-      expect(chosenOn(tester), PropertyItem(hook));
-      final aim = aimOf(camera(tester));
-      final (y, x) = (aim.latitude - _south, aim.longitude - _west);
-      expect(
-        y > 1 &&
-            y < 1.03 &&
-            x > 1 &&
-            x < 1.03 &&
-            !(y > 1.01 && y < 1.02 && x > 1.01),
-        isTrue,
-        reason: 'the crosshair at $y, $x is in the gap',
-      );
+        for (var i = 0; i < 5 && chosenOn(tester) != PropertyItem(hook); i++) {
+          await press(tester, LogicalKeyboardKey.bracketRight);
+        }
+        expect(chosenOn(tester), PropertyItem(hook));
+        // On a phone, what the sheet leaves of the map.
+        final sheet = find.byType(DraggableScrollableSheet);
+        final whole = tester.getRect(find.byType(FlutterMap));
+        final seen = sheet.evaluate().isEmpty
+            ? whole
+            : Rect.fromLTRB(
+                whole.left,
+                whole.top,
+                whole.right,
+                tester
+                    .getTopLeft(
+                      find
+                          .descendant(
+                            of: sheet,
+                            matching: find.byType(Material),
+                          )
+                          .first,
+                    )
+                    .dy,
+              );
+        final aim = camera(tester).screenOffsetToLatLng(
+          Offset(whole.width / 2, (seen.bottom - whole.top) / 2),
+        );
+        final (y, x) = (aim.latitude - _south, aim.longitude - _west);
+        expect(
+          y > 1 &&
+              y < 1.03 &&
+              x > 1 &&
+              x < 1.03 &&
+              !(y > 1.01 && y < 1.02 && x > 1.01),
+          isTrue,
+          reason: 'the crosshair at $y, $x is in the gap',
+        );
 
-      // So Space keeps it, rather than finding nothing there.
-      await press(tester, LogicalKeyboardKey.space);
-      expect(chosenOn(tester), PropertyItem(hook));
-    });
+        // Where its label would go is right under it.
+        final map = camera(tester);
+        final label = const PolygonLabelPlacementCalculator.polylabel()(
+          Polygon(points: c),
+        );
+        expect(
+          (map.latLngToScreenOffset(label) - map.latLngToScreenOffset(aim))
+              .distance,
+          lessThan(1),
+        );
+
+        // And all of it is in sight around that.
+        for (final corner in c) {
+          expect(
+            seen
+                .inflate(1)
+                .contains(whole.topLeft + map.latLngToScreenOffset(corner)),
+            isTrue,
+            reason: '$corner in sight',
+          );
+        }
+
+        // So Space keeps it, rather than finding nothing there.
+        await press(tester, LogicalKeyboardKey.space);
+        expect(chosenOn(tester), PropertyItem(hook));
+      });
+    }
   });
 
   group('Measure', () {

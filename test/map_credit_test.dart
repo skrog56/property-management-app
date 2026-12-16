@@ -41,6 +41,28 @@ void main() {
     expect(find.byTooltip('Show credit'), findsOneWidget);
   });
 
+  testWidgets('made again with no time left open, it starts folded', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FlutterMap(
+            options: const MapOptions(
+              initialCenter: LatLng(-26.65, 148.61),
+              initialZoom: 12,
+            ),
+            children: [
+              MapBase.streets.attribution(openFor: const Duration(seconds: -1)),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('© OpenStreetMap contributors'), findsNothing);
+    expect(find.byTooltip('Show credit'), findsOneWidget);
+  });
+
   testWidgets('its button and link are reached by the keys', (tester) async {
     await pumpCredit(tester, MapBase.streets);
     await tester.pump(MapCredit.opening);
