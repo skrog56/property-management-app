@@ -55,7 +55,8 @@ same commit — a deliberate act, never a side effect of another change.
     pinch takes over at once. Quick presses of zoom add up.
   - **From the keyboard**, the arrow keys move the map a step, a little
     with Shift, and + and − zoom, while the map has the focus, which a ring
-    around it shows once a key is pressed.
+    around it shows once a key is pressed. Its buttons show a ring too
+    while they have the focus.
   - **Choosing from the keyboard.** Once a key is pressed, a crosshair
     sits in the middle of the map, and the card a mouse sees on hover shows
     what is under it, with *Press Space to choose*. Space or Enter chooses

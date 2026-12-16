@@ -1495,6 +1495,47 @@ void main() {
       expect(camera(tester).zoom, closeTo(start.zoom, 1e-9));
     });
 
+    testPage("the map's buttons are ringed while they have the focus", (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map',
+        width: 1300,
+        mapServices: MapServices(tiles: false, places: _NoPlaces()),
+      );
+
+      /// The outline of the button [tip] names.
+      BorderSide outline(String tip) =>
+          (tester
+                      .widget<Material>(
+                        find
+                            .ancestor(
+                              of: find.byTooltip(tip),
+                              matching: find.byType(Material),
+                            )
+                            .first,
+                      )
+                      .shape!
+                  as OutlinedBorder)
+              .side;
+
+      expect(outline('Zoom in'), BorderSide.none);
+      for (var i = 0; i < 10 && outline('Zoom in') == BorderSide.none; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(outline('Zoom in').width, 2);
+      expect(outline('Zoom out'), BorderSide.none);
+      expect(outline('Add'), BorderSide.none);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(outline('Zoom in'), BorderSide.none);
+      expect(outline('Zoom out').width, 2);
+    });
+
     testPage('drawing or measuring leaves the camera where it is', (
       tester,
     ) async {

@@ -7,6 +7,22 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — Rings on the map's buttons
+
+Material's focus highlight on an icon button is a faint wash, which on the
+map's controls couldn't be seen in a screenshot: following Tab by hand
+needed a build that logged the focus. The controls now draw a ring in the
+primary colour while one has the focus, through an `IconButtonTheme` over
+them, so the Layers and Add buttons, built inside their menus' anchors, get
+it too. The ring is `focusRing` in `lib/shell/`, which the map's credit
+now uses as well. It shows whenever a button has the focus, not only in
+keyboard highlight mode: on the desktop Flutter counts a mouse as that
+mode anyway, and a click doesn't move the focus to a button.
+
+Left as Material draws them: the panel's and the drawing banner's buttons,
+which sit on plain surfaces, and the rest of the app. Rings there would be
+the same theme on a wider scope, if the faintness proves a problem there.
+
 ## 2026-12-16 — The sheet's top and the map's credit from the keyboard
 
 The last two pointer-only pieces the keyboard review found.

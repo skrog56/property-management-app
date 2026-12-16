@@ -6,6 +6,7 @@ import 'package:http/http.dart' show Client;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/app_settings.dart';
+import '../../shell/focus_ring.dart';
 
 /// What the shapes are drawn over. Both servers are public and keyless, which
 /// suits an app nobody uses yet: Esri's terms want an account once it has real
@@ -172,11 +173,7 @@ class _MapCreditState extends State<MapCredit> {
     final foreground = HSLColor.fromColor(background).lightness > 0.5
         ? Colors.black
         : Colors.white;
-    final ring = WidgetStateBorderSide.resolveWith(
-      (states) => states.contains(WidgetState.focused)
-          ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)
-          : BorderSide.none,
-    );
+    final ring = focusRing(Theme.of(context).colorScheme);
 
     final credit = switch (widget.base) {
       MapBase.satellite => Text(
