@@ -1613,6 +1613,137 @@ void main() {
     });
   });
 
+  group('Choosing from the keys', () {
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await settle(tester);
+    }
+
+    MapCamera camera(WidgetTester tester) =>
+        MapCamera.of(tester.element(find.byType(PolygonLayer<MapItem>)));
+
+    final pin = find.byKey(const ValueKey('pin'));
+
+    testPage('] and [ step through every shape, each brought under the '
+        'crosshair', (tester) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+
+      // Each property, then its drawn paddocks: House Yards has no shape.
+      final seen = <MapItem?>[];
+      for (var i = 0; i < 4; i++) {
+        await press(tester, LogicalKeyboardKey.bracketRight);
+        seen.add(chosenOn(tester));
+      }
+      expect(seen, [
+        PropertyItem(property),
+        PaddockItem(creek),
+        PaddockItem(northFlat),
+        PropertyItem(property),
+      ]);
+
+      await press(tester, LogicalKeyboardKey.bracketLeft);
+      expect(chosenOn(tester), PaddockItem(northFlat));
+      // On a chosen paddock, Space would take its property, as a click
+      // would, and the card says so.
+      expect(
+        find.descendant(of: pin, matching: find.text('Riverbend Downs')),
+        findsOneWidget,
+      );
+    });
+
+    for (final width in [360.0, 1300.0]) {
+      testPage('Space and Enter choose under the crosshair as a tap would at '
+          '$width dp', (tester) async {
+        await pumpRouted(
+          tester,
+          repository: repo,
+          location: '/map',
+          width: width,
+        );
+        await press(tester, LogicalKeyboardKey.bracketRight);
+        await press(tester, LogicalKeyboardKey.bracketRight);
+        expect(chosenOn(tester), PaddockItem(creek));
+
+        // A second tap on a chosen paddock takes its property, and a third
+        // the paddock again.
+        await press(tester, LogicalKeyboardKey.space);
+        expect(chosenOn(tester), PropertyItem(property));
+        await press(tester, LogicalKeyboardKey.enter);
+        expect(chosenOn(tester), PaddockItem(creek));
+
+        // Off every shape, it chooses nothing, as a tap there does.
+        for (var i = 0; i < 20; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        }
+        await settle(tester);
+        await press(tester, LogicalKeyboardKey.space);
+        expect(chosenOn(tester), isNull);
+      });
+    }
+
+    testPage('the crosshair and its card show only to the keys', (
+      tester,
+    ) async {
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+      expect(find.byType(AimLayer), findsNothing);
+
+      await press(tester, LogicalKeyboardKey.bracketRight);
+      expect(find.byType(AimLayer), findsOneWidget);
+      // On the property, Space would take the paddock under it.
+      expect(
+        find.descendant(of: pin, matching: find.text('Press Space to choose')),
+        findsOneWidget,
+      );
+
+      await tester.tapAt(offEveryShape(tester));
+      await settle(tester);
+      expect(find.byType(AimLayer), findsNothing);
+      expect(find.text('Press Space to choose'), findsNothing);
+    });
+
+    testPage('a shape whose middle is outside it is brought in all the same', (
+      tester,
+    ) async {
+      // A C, open to the east, a degree from the rest: the middle of its
+      // bounds is in the gap.
+      final hook = await repo.createProperty('Hook');
+      await repo.setPropertyBoundary(
+        hook,
+        Boundary([
+          LatLng(_south + 1, _west + 1),
+          LatLng(_south + 1, _west + 1.03),
+          LatLng(_south + 1.01, _west + 1.03),
+          LatLng(_south + 1.01, _west + 1.01),
+          LatLng(_south + 1.02, _west + 1.01),
+          LatLng(_south + 1.02, _west + 1.03),
+          LatLng(_south + 1.03, _west + 1.03),
+          LatLng(_south + 1.03, _west + 1),
+        ]),
+      );
+      await pumpRouted(tester, repository: repo, location: '/map', width: 1300);
+
+      for (var i = 0; i < 5 && chosenOn(tester) != PropertyItem(hook); i++) {
+        await press(tester, LogicalKeyboardKey.bracketRight);
+      }
+      expect(chosenOn(tester), PropertyItem(hook));
+      final aim = aimOf(camera(tester));
+      final (y, x) = (aim.latitude - _south, aim.longitude - _west);
+      expect(
+        y > 1 &&
+            y < 1.03 &&
+            x > 1 &&
+            x < 1.03 &&
+            !(y > 1.01 && y < 1.02 && x > 1.01),
+        isTrue,
+        reason: 'the crosshair at $y, $x is in the gap',
+      );
+
+      // So Space keeps it, rather than finding nothing there.
+      await press(tester, LogicalKeyboardKey.space);
+      expect(chosenOn(tester), PropertyItem(hook));
+    });
+  });
+
   group('Measure', () {
     for (final width in [360.0, 1300.0]) {
       testPage(

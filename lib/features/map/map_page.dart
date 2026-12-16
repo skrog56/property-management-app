@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:latlong2/latlong.dart' hide Path;
 
 import '../../data/boundary.dart';
 import '../../data/app_settings.dart';
@@ -196,6 +196,8 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         null => null,
       },
     );
+    _mapKeys.addListener(_aimSoon);
+    _keyboard.addListener(_aimSoon);
   }
 
   @override
@@ -236,6 +238,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     if (moved && fit) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _fitChosen());
     }
+    _aimSoon();
   }
 
   @override
@@ -362,6 +365,125 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
 
   /// Chooses [item] from outside the map, so the camera goes to it.
   void _choose(MapItem? item) => _go(item);
+
+  /// The drawn shapes at [at] on [camera]'s screen, top first, as a tap's
+  /// hits are: every property under every paddock.
+  static List<MapItem> _hitsAt(FarmMap map, MapCamera camera, Offset at) {
+    bool covers(Boundary shape) =>
+        (Path()..addPolygon([
+              for (final corner in shape.corners)
+                camera.latLngToScreenOffset(corner),
+            ], true))
+            .contains(at);
+    return [
+      for (final property in map.properties)
+        if (property.shape case final shape? when covers(shape)) property.item,
+      for (final paddock in map.paddocks)
+        if (paddock.shape case final shape? when covers(shape)) paddock.item,
+    ].reversed.toList();
+  }
+
+  /// Every drawn shape in the order [ and ] step through them: each
+  /// property, then its paddocks.
+  static List<MapItem> _walk(FarmMap map) => [
+    for (final property in map.properties) ...[
+      if (property.shape != null) property.item,
+      for (final paddock in property.paddocks)
+        if (paddock.shape != null) paddock.item,
+    ],
+  ];
+
+  /// Whether the crosshair shows what Space would choose, in [_hovered].
+  bool _aiming = false;
+  bool _aimDue = false;
+
+  /// [_aim] once this frame is drawn: the camera, the focus or what is
+  /// chosen may change while one is being built.
+  void _aimSoon() {
+    if (_aimDue) return;
+    _aimDue = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _aimDue = false;
+        if (mounted) _aim();
+      })
+      ..ensureVisualUpdate();
+  }
+
+  /// Lights what Space would choose at the crosshair, with its card, while
+  /// the keys have the map and nothing is being drawn or measured.
+  void _aim() {
+    final map = _latest;
+    if (map == null ||
+        !_ready ||
+        _editing != null ||
+        !_mapKeys.hasPrimaryFocus ||
+        !_keyboard.value) {
+      if (_aiming) {
+        _aiming = false;
+        _hovered.value = null;
+      }
+      return;
+    }
+    final camera = _camera.camera;
+    final at = aimPointOf(camera, inset: _sheetPixels);
+    final hits = _hitsAt(map, camera, at);
+    _aiming = true;
+    _hovered.value = hits.isEmpty
+        ? null
+        : (item: hits.first, next: _tapping(hits), at: at);
+  }
+
+  /// Space or Enter chooses what is under the crosshair, as a tap there
+  /// would, and [ and ] the shape before or after, which the camera brings
+  /// under it.
+  bool _chooseKey(LogicalKeyboardKey key) {
+    final map = _latest;
+    if (map == null) return false;
+    switch (key) {
+      case LogicalKeyboardKey.space ||
+          LogicalKeyboardKey.enter ||
+          LogicalKeyboardKey.numpadEnter:
+        final camera = _heading;
+        _tap(
+          _tapping(
+            _hitsAt(map, camera, aimPointOf(camera, inset: _sheetPixels)),
+          ),
+        );
+      case LogicalKeyboardKey.bracketLeft || LogicalKeyboardKey.bracketRight:
+        final walk = _walk(map);
+        if (walk.isEmpty) return true;
+        final chosen = _chosen;
+        final i = chosen == null ? -1 : walk.indexOf(chosen);
+        final next = key == LogicalKeyboardKey.bracketRight
+            ? (i + 1) % walk.length
+            : (i < 0 ? walk.length - 1 : (i - 1 + walk.length) % walk.length);
+        final item = walk[next];
+        final (shape, extent) = switch (item) {
+          PropertyItem(:final id) => (
+            map.property(id)!.shape!,
+            map.property(id)!.extent,
+          ),
+          PaddockItem(:final id) => (
+            map.paddock(id)!.shape!,
+            map.paddock(id)!.extent,
+          ),
+        };
+        _go(item, fit: false);
+        // As it would be fitted, but with where its label goes under the
+        // crosshair: an L-shaped paddock's middle may be outside it.
+        final zoom = _fit(extent).fit(_camera.camera).zoom;
+        _aimAt(
+          const PolygonLabelPlacementCalculator.polylabel()(
+            Polygon(points: shape.corners),
+          ),
+          zoom: zoom,
+        );
+      default:
+        return false;
+    }
+    return true;
+  }
 
   /// A property's drawn paddocks, which its boundary must take in, in the
   /// order its draft holds them.
@@ -812,23 +934,33 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     );
   }
 
-  /// Brings [at] under the crosshair.
-  void _aimAt(LatLng at) {
-    final heading = _glide.heading;
+  /// Brings [at] under the crosshair, at [zoom] or the zoom it is going to.
+  void _aimAt(LatLng at, {double? zoom}) {
+    final to = zoom ?? _glide.heading.zoom;
     final crs = _camera.camera.crs;
     _glide.to(
       crs.offsetToLatLng(
-        crs.latLngToOffset(at, heading.zoom) + Offset(0, _sheetPixels / 2),
-        heading.zoom,
+        crs.latLngToOffset(at, to) + Offset(0, _sheetPixels / 2),
+        to,
       ),
-      heading.zoom,
+      to,
       instant: _still,
-      duration: const Duration(milliseconds: 250),
+      duration: zoom == null ? const Duration(milliseconds: 250) : null,
+    );
+  }
+
+  /// The camera where it is heading.
+  MapCamera get _heading {
+    final heading = _glide.heading;
+    return _camera.camera.withPosition(
+      center: heading.center,
+      zoom: heading.zoom,
     );
   }
 
   /// The map's keys, while it has the focus: the arrows pan it, by a little
-  /// with Shift, and + and − zoom. Drawing or measuring, Space puts a corner
+  /// with Shift, and + and − zoom. Otherwise [_chooseKey]. Drawing or
+  /// measuring, Space puts a corner
   /// at the crosshair, [ and ] choose the one before or after and bring it
   /// there, and M moves the chosen one to it.
   bool _mapKey(KeyEvent event) {
@@ -862,15 +994,12 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       return true;
     }
 
+    if (event is KeyRepeatEvent) return false;
     final editing = _editing;
-    if (editing == null || event is KeyRepeatEvent) return false;
+    if (editing == null) return _chooseKey(key);
     // Where a step still gliding will leave it, so a quick Space lands
     // where the crosshair is going.
-    final heading = _glide.heading;
-    final camera = _camera.camera.withPosition(
-      center: heading.center,
-      zoom: heading.zoom,
-    );
+    final camera = _heading;
     LatLng aimed() => snapToGuides(
       editing.guides,
       aimOf(camera, inset: _sheetPixels),
@@ -1500,6 +1629,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         // A hand on the map takes over from a glide.
         onMapEvent: (event) {
           if (event.source != MapEventSource.mapController) _glide.stop();
+          _aimSoon();
         },
       ),
       children: [
@@ -1613,7 +1743,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                   )
                 : const SizedBox.shrink(),
           ),
-        ] else
+        ] else ...[
           MarkerLayer(
             markers: [
               for (final property in map.properties)
@@ -1639,6 +1769,21 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
                   ),
             ],
           ),
+          ListenableBuilder(
+            listenable: Listenable.merge([
+              _mapKeys,
+              _keyboard,
+              if (_sheeted) _sheet,
+            ]),
+            builder: (context, _) => _mapKeys.hasPrimaryFocus && _keyboard.value
+                ? AimLayer(
+                    colors: theme.colorScheme,
+                    base: base,
+                    inset: _sheetPixels,
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
         if (_fix case final fix?) ..._here(fix),
         // In the map, so it goes where the camera takes what it points at.
         if (editing == null)
@@ -1659,7 +1804,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
               if (target == null) return const SizedBox.shrink();
               return _Pin(
                 target: target,
-                child: HoverCard(map: map, item: item),
+                child: HoverCard(
+                  map: map,
+                  item: item,
+                  hint: _aiming ? 'Press Space to choose' : null,
+                ),
               );
             },
           ),
@@ -1776,10 +1925,11 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       for (final corner in shape.corners) camera.latLngToScreenOffset(corner),
     ], view);
     if (seen.length < 3) return null;
-    // Polylabel works in any plane, so the screen's will do.
-    final middle = const PolygonLabelPlacementCalculator.polylabel()(
-      Polygon(points: [for (final p in seen) LatLng(p.dy, p.dx)]),
-    );
+    // Polylabel works in any plane, so the screen's will do, to a pixel:
+    // its default, meant for degrees, took a second a frame.
+    final middle = const PolygonLabelPlacementCalculator.polylabel(
+      precision: 1,
+    )(Polygon(points: [for (final p in seen) LatLng(p.dy, p.dx)]));
     return Rect.fromCenter(
       center: Offset(middle.longitude, middle.latitude),
       width: 0,

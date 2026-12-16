@@ -7,6 +7,42 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — Choosing a shape from the keyboard
+
+The keyboard could reach the map, pan and zoom it, and draw on it, but not
+choose what was on it: only the panel's lists and the place finder could.
+Asked how, the user chose keys at the crosshair over a Tab stop for each
+shape, for the reason corners aren't Tab stops: a farm with forty paddocks
+would put forty stops between the map and its buttons.
+
+So the crosshair now shows whenever the keys have the map, not only while
+drawing. Space or Enter chooses what is under it through `_tapping`, the
+rule a click follows, so the keys and the mouse can't drift apart: property
+first, then the paddock in it, and on a chosen paddock its property again.
+What is under the crosshair is hit-tested in screen space, as flutter_map
+tests a tap. [ and ] walk every drawn shape, each property then its
+paddocks, which matches the [ and ] that step through corners while drawing.
+Each is brought to the zoom a choice from the panel would give it, with
+its polylabel under the crosshair rather than the middle of its bounds,
+which for an L- or C-shaped paddock is outside it, and Space there would
+then choose something else.
+
+The hover card now follows the crosshair too, with *Press Space to choose*,
+which settles the review's "hover card for the keyboard": it is lit and
+described before it is chosen, as it is for a mouse.
+
+Showing the card all the time from the keys turned up a slow spot that a
+mouse could hit too. When a property's label is off screen, the card finds
+a place inside what is seen of the property with polylabel on screen
+pixels, at flutter_map's default precision of 0.0001, which is meant for
+degrees. Each frame of a glide took about a second. It works to a pixel
+now. A mouse resting on a property while zoomed in would have stuttered
+the same way.
+
+Not tried by hand in a browser yet, only in widget tests, at 360 and
+1300 dp. Still open from the keyboard review: the narrow sheet's grabber
+and the OpenStreetMap credit link.
+
 ## 2026-12-16 — Areas with their thousands grouped
 
 Areas printed as `369900.3 ha`, a size a large station reaches.
@@ -22,10 +58,6 @@ too. It now uses Home's `figure`, which moved to `lib/shell/figure.dart`:
 Home imports the map, so the map borrowing from Home would have made the
 two import each other. The rest of the map's head counts followed: its
 labels, the details panel and hover card, and the place finder.
-
-Still open from the keyboard review: choosing a shape on the map by Tab,
-the hover card, the narrow sheet's grabber and the OpenStreetMap credit
-link.
 
 ## 2026-12-15 — Drawing from a keyboard, by hand
 

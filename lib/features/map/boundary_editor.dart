@@ -306,24 +306,27 @@ LatLng snapToGuides(List<List<LatLng>> guides, LatLng at, MapCamera camera) {
 /// Where the keys put a corner: the middle of what is seen of the map, the
 /// [inset] at its foot being under a sheet.
 LatLng aimOf(MapCamera camera, {double inset = 0}) =>
-    camera.screenOffsetToLatLng(
-      Offset(camera.size.width / 2, (camera.size.height - inset) / 2),
-    );
+    camera.screenOffsetToLatLng(aimPointOf(camera, inset: inset));
+
+/// Where on the map's screen [aimOf] is.
+Offset aimPointOf(MapCamera camera, {double inset = 0}) =>
+    Offset(camera.size.width / 2, (camera.size.height - inset) / 2);
 
 /// A crosshair where the keys put a corner in [draft], a ring where it would
 /// snap to, and dashed, the edges it would make. Not [closed], only the one
-/// from the chosen corner.
+/// from the chosen corner. With no [draft], the crosshair alone, where the
+/// keys choose what is under it.
 class AimLayer extends StatelessWidget {
   const AimLayer({
     super.key,
-    required this.draft,
+    this.draft,
     required this.colors,
     required this.base,
     this.closed = true,
     this.inset = 0,
   });
 
-  final BoundaryDraft draft;
+  final BoundaryDraft? draft;
   final ColorScheme colors;
   final MapBase base;
   final bool closed;
@@ -333,9 +336,12 @@ class AimLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final camera = MapCamera.of(context);
     final aim = aimOf(camera, inset: inset);
-    final target = snapToGuides(draft.guides, aim, camera);
-    final corners = draft.corners;
-    final from = draft.selected ?? corners.length - 1;
+    final draft = this.draft;
+    final target = draft == null
+        ? aim
+        : snapToGuides(draft.guides, aim, camera);
+    final corners = draft?.corners ?? const <LatLng>[];
+    final from = draft?.selected ?? corners.length - 1;
     final line = base.isDark
         ? colors.tertiaryFixed
         : colors.onTertiaryFixedVariant;

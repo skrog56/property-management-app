@@ -56,6 +56,12 @@ same commit — a deliberate act, never a side effect of another change.
   - **From the keyboard**, the arrow keys move the map a step, a little
     with Shift, and + and − zoom, while the map has the focus, which a ring
     around it shows once a key is pressed.
+  - **Choosing from the keyboard.** Once a key is pressed, a crosshair
+    sits in the middle of the map, and the card a mouse sees on hover shows
+    what is under it, with *Press Space to choose*. Space or Enter chooses
+    it as a click there would, property first, then the paddock in it. [
+    and ] step to the shape before or after, each property then its
+    paddocks, and bring it under the crosshair.
   - A scale bar sits in the map's bottom corner.
   - **Full screen**, from the map's controls, puts the app's navigation and
     header away so the map has the whole window. In a browser it takes the

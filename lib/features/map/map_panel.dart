@@ -469,10 +469,18 @@ Future<void> _removeBoundary(
 
 /// What a shape holds, for the pin over it while the pointer is on it.
 class HoverCard extends StatelessWidget {
-  const HoverCard({super.key, required this.map, required this.item});
+  const HoverCard({
+    super.key,
+    required this.map,
+    required this.item,
+    this.hint,
+  });
 
   final FarmMap map;
   final MapItem item;
+
+  /// How to choose it, for a keyboard.
+  final String? hint;
 
   static const _mobsShown = 3;
 
@@ -543,6 +551,15 @@ class HoverCard extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+          if (hint case final hint?) ...[
+            const SizedBox(height: 8),
+            Text(
+              hint,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ],
       ),
     );
