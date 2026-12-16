@@ -809,6 +809,169 @@ void main() {
     expect(find.text('Record movement'), findsNothing);
   });
 
+  group('Dragging a mob', () {
+    final calves = find.text('Calves (Beef) · under 6 months');
+
+    /// Drags North Flat's calves by [kind] to [to] on the map, checking what
+    /// the card says on the way, and lets go.
+    Future<void> dragCalves(
+      WidgetTester tester,
+      Offset to, {
+      PointerDeviceKind kind = PointerDeviceKind.mouse,
+      String? cardSays,
+    }) async {
+      final from = tester.getCenter(calves.first);
+      final gesture = await tester.startGesture(from, kind: kind);
+      if (kind != PointerDeviceKind.mouse) {
+        await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      }
+      await gesture.moveBy(const Offset(0, -4));
+      // Long enough for a sheet to step out of the way.
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      for (var i = 1; i <= 10; i++) {
+        await gesture.moveTo(Offset.lerp(from, to, i / 10)!);
+        await tester.pump();
+      }
+      if (cardSays != null) expect(find.text(cardSays), findsOneWidget);
+      await gesture.up();
+      await settle(tester);
+    }
+
+    testPage('onto another paddock opens its move, filled in', (tester) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 1300,
+      );
+
+      await dragCalves(
+        tester,
+        onScreen(tester, creekMiddle),
+        cardSays: 'Move to Creek',
+      );
+
+      final form = find.byType(FormDialog);
+      expect(form, findsOneWidget);
+      Finder inForm(String text) =>
+          find.descendant(of: form, matching: find.text(text));
+      expect(inForm('North Flat'), findsOneWidget);
+      expect(inForm('Creek'), findsOneWidget);
+      expect(
+        find.descendant(of: form, matching: find.textContaining('Calves')),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(
+          of: form,
+          matching: find.widgetWithText(TextField, '40'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testPage('onto its own paddock, or off every paddock, opens nothing', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 1300,
+      );
+
+      for (final to in [
+        onScreen(tester, northFlatMiddle),
+        onScreen(tester, propertyOnly),
+      ]) {
+        await dragCalves(
+          tester,
+          to,
+          cardSays: 'Drop on another paddock in Riverbend Downs',
+        );
+        expect(find.byType(FormDialog), findsNothing);
+      }
+    });
+
+    testPage("on a phone the sheet steps down to the map's paddocks", (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 360,
+      );
+      // The mobs are below the sheet's first stop, and above them the
+      // sheet covers Creek.
+      await tester.tap(find.bySemanticsLabel('Resize details'));
+      await settle(tester);
+      final creekAt = onScreen(tester, creekMiddle);
+
+      await dragCalves(
+        tester,
+        creekAt,
+        kind: PointerDeviceKind.touch,
+        cardSays: 'Move to Creek',
+      );
+
+      final form = find.byType(FormDialog);
+      expect(form, findsOneWidget);
+      expect(
+        find.descendant(of: form, matching: find.text('Creek')),
+        findsOneWidget,
+      );
+    });
+
+    testPage('on a phone the sheet comes back once the mob is let go', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 360,
+      );
+      await tester.tap(find.bySemanticsLabel('Resize details'));
+      await settle(tester);
+      final raised = tester.getTopLeft(calves.first);
+
+      await dragCalves(tester, offEveryShape(tester));
+
+      expect(find.byType(FormDialog), findsNothing);
+      expect(tester.getTopLeft(calves.first), raised);
+    });
+
+    testPage('a swipe scrolls rather than drags; a long press drags', (
+      tester,
+    ) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 1300,
+      );
+
+      final from = tester.getCenter(calves.first);
+      final swipe = await tester.startGesture(from);
+      await swipe.moveBy(const Offset(0, -60));
+      await tester.pump();
+      expect(find.textContaining('Drop on another paddock'), findsNothing);
+      await swipe.up();
+      await settle(tester);
+
+      await dragCalves(
+        tester,
+        onScreen(tester, creekMiddle),
+        kind: PointerDeviceKind.touch,
+        cardSays: 'Move to Creek',
+      );
+      expect(find.byType(FormDialog), findsOneWidget);
+    });
+  });
+
   testPage('choosing something undrawn leaves the camera where it is', (
     tester,
   ) async {

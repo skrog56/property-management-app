@@ -1,6 +1,10 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/app_settings.dart';
+import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../shell/figure.dart';
 import '../../shell/focus_ring.dart';
@@ -13,6 +17,9 @@ import '../templates/class_line.dart';
 import '../transfers/movement_dialog.dart';
 import 'farm_map.dart';
 
+/// A mob dragged from a paddock's details onto the map.
+typedef MobDrag = ({MappedPaddock from, MobLine mob});
+
 /// What is chosen on the map, beside it or below it, or with nothing chosen an
 /// index of everything, drawn or not, which is how an undrawn one is reached.
 class MapDetails extends StatelessWidget {
@@ -22,6 +29,9 @@ class MapDetails extends StatelessWidget {
     required this.chosen,
     required this.onChoose,
     required this.onDraw,
+    this.dropOn,
+    this.onDragStarted,
+    this.onDragEnd,
     this.dense = false,
   });
 
@@ -31,6 +41,13 @@ class MapDetails extends StatelessWidget {
 
   /// Starts drawing the boundary of a property or paddock.
   final ValueChanged<MapItem> onDraw;
+
+  /// Where a mob dragged from the details would go, as the map finds it.
+  final ValueListenable<MappedPaddock?>? dropOn;
+
+  /// Called as a mob starts to be dragged, and as it is let go.
+  final VoidCallback? onDragStarted;
+  final VoidCallback? onDragEnd;
 
   /// Docked under the map on a narrow window, where it has to stay short.
   final bool dense;
@@ -48,6 +65,9 @@ class MapDetails extends StatelessWidget {
             dense: dense,
             onChoose: onChoose,
             onDraw: () => onDraw(paddock.item),
+            dropOn: dropOn,
+            onDragStarted: onDragStarted,
+            onDragEnd: onDragEnd,
           ),
           null => _Gone(onChoose: onChoose),
         },
@@ -80,7 +100,14 @@ class _PaddockDetails extends StatelessWidget {
     required this.dense,
     required this.onChoose,
     required this.onDraw,
+    required this.dropOn,
+    required this.onDragStarted,
+    required this.onDragEnd,
   });
+
+  final ValueListenable<MappedPaddock?>? dropOn;
+  final VoidCallback? onDragStarted;
+  final VoidCallback? onDragEnd;
 
   final MappedPaddock paddock;
   final AreaUnit unit;
@@ -140,14 +167,28 @@ class _PaddockDetails extends StatelessWidget {
           )
         else
           for (final mob in mobs)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Expanded(child: ClassLine(mob.stockClass, maxLines: 1)),
-                  const SizedBox(width: 8),
-                  Text(figure(mob.head), style: theme.textTheme.titleSmall),
-                ],
+            _MobRow(
+              drag: (from: paddock, mob: mob),
+              dropOn: dropOn,
+              onDragStarted: onDragStarted,
+              onDragEnd: onDragEnd,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    if (dropOn != null) ...[
+                      Icon(
+                        Icons.drag_indicator,
+                        size: 20,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    Expanded(child: ClassLine(mob.stockClass, maxLines: 1)),
+                    const SizedBox(width: 8),
+                    Text(figure(mob.head), style: theme.textTheme.titleSmall),
+                  ],
+                ),
               ),
             ),
       ],
@@ -584,6 +625,166 @@ class HoverCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// A mob in a paddock's details, dragged onto another paddock on the map to
+/// move it there. A mouse drags it at once; a finger after a long press, so
+/// a swipe still scrolls the details.
+class _MobRow extends StatelessWidget {
+  const _MobRow({
+    required this.drag,
+    required this.dropOn,
+    required this.onDragStarted,
+    required this.onDragEnd,
+    required this.child,
+  });
+
+  final MobDrag drag;
+  final ValueListenable<MappedPaddock?>? dropOn;
+  final VoidCallback? onDragStarted;
+  final VoidCallback? onDragEnd;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dropOn = this.dropOn;
+    if (dropOn == null) return child;
+    final feedback = _MobCard(drag: drag, dropOn: dropOn);
+    final faded = Opacity(opacity: 0.4, child: child);
+    return MouseRegion(
+      cursor: SystemMouseCursors.grab,
+      child: _ByMouse<MobDrag>(
+        data: drag,
+        onDragStarted: onDragStarted,
+        onDragEnd: (_) => onDragEnd?.call(),
+        dragAnchorStrategy: pointerDragAnchorStrategy,
+        feedback: feedback,
+        childWhenDragging: faded,
+        child: _ByTouch<MobDrag>(
+          data: drag,
+          onDragStarted: onDragStarted,
+          onDragEnd: (_) => onDragEnd?.call(),
+          dragAnchorStrategy: pointerDragAnchorStrategy,
+          feedback: feedback,
+          childWhenDragging: faded,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+const _mouse = {PointerDeviceKind.mouse, PointerDeviceKind.trackpad};
+
+class _ByMouse<T extends Object> extends Draggable<T> {
+  const _ByMouse({
+    required super.child,
+    required super.feedback,
+    super.data,
+    super.onDragStarted,
+    super.onDragEnd,
+    super.childWhenDragging,
+    super.dragAnchorStrategy,
+  });
+
+  @override
+  MultiDragGestureRecognizer createRecognizer(
+    GestureMultiDragStartCallback onStart,
+  ) =>
+      ImmediateMultiDragGestureRecognizer(supportedDevices: _mouse)
+        ..onStart = onStart;
+}
+
+class _ByTouch<T extends Object> extends LongPressDraggable<T> {
+  const _ByTouch({
+    required super.child,
+    required super.feedback,
+    super.data,
+    super.onDragStarted,
+    super.onDragEnd,
+    super.childWhenDragging,
+    super.dragAnchorStrategy,
+  });
+
+  @override
+  DelayedMultiDragGestureRecognizer createRecognizer(
+    GestureMultiDragStartCallback onStart,
+  ) =>
+      DelayedMultiDragGestureRecognizer(
+          delay: delay,
+          supportedDevices: {
+            for (final kind in PointerDeviceKind.values)
+              if (!_mouse.contains(kind)) kind,
+          },
+        )
+        ..onStart = (position) {
+          final drag = onStart(position);
+          if (drag != null && hapticFeedbackOnStart) {
+            HapticFeedback.selectionClick();
+          }
+          return drag;
+        };
+}
+
+/// What follows the pointer while a mob is dragged: the mob, and where it
+/// would go if dropped there.
+class _MobCard extends StatelessWidget {
+  const _MobCard({required this.drag, required this.dropOn});
+
+  final MobDrag drag;
+  final ValueListenable<MappedPaddock?> dropOn;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Transform.translate(
+      // Beside the pointer, which would otherwise hide what it is over.
+      offset: const Offset(16, 16),
+      child: Material(
+        elevation: 6,
+        color: theme.colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 260),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: ClassLine(drag.mob.stockClass, maxLines: 1),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      figure(drag.mob.head),
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ],
+                ),
+                ValueListenableBuilder(
+                  valueListenable: dropOn,
+                  builder: (context, to, _) => Text(
+                    to == null
+                        ? 'Drop on another paddock in ${drag.from.property.name}'
+                        : 'Move to ${to.name}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: to == null
+                          ? theme.colorScheme.onSurfaceVariant
+                          : theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

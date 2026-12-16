@@ -19,6 +19,7 @@ import '../../shell/form_dialog.dart';
 import '../../shell/full_screen/full_screen.dart';
 import '../../shell/search_picker.dart';
 import '../properties/name_dialog.dart';
+import '../transfers/movement_dialog.dart';
 import 'boundary_draft.dart';
 import 'boundary_editor.dart';
 import 'camera_glide.dart';
@@ -88,6 +89,18 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   bool _sheeted = false;
   double _sheetStart = 0;
 
+  /// The sheet's lowest stop, its heading alone, as a fraction of the map.
+  double _sheetLowest = 0;
+
+  /// Where the sheet was when a mob began to be dragged from it.
+  double? _sheetBeforeDrag;
+
+  void _slideSheet(double to) => _detailsSheet.animateTo(
+    to,
+    duration: const Duration(milliseconds: 200),
+    curve: Curves.easeOut,
+  );
+
   double get _sheetPixels => !_sheeted
       ? 0
       : _sheet.isAttached
@@ -125,6 +138,10 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
   /// from [_hovered], so the map redraws only as it changes, not as the
   /// pointer moves.
   final _lit = ValueNotifier<MapItem?>(null);
+
+  /// Where a mob dragged from the details would go, were it dropped now.
+  final _dropOn = ValueNotifier<MappedPaddock?>(null);
+  final _dropKey = GlobalKey();
   Overview? _seen;
   FarmMap? _latest;
 
@@ -270,6 +287,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
     _hits.dispose();
     _hovered.dispose();
     _lit.dispose();
+    _dropOn.dispose();
     _doubleTapWindow?.cancel();
     super.dispose();
   }
@@ -395,6 +413,44 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       for (final paddock in map.paddocks)
         if (paddock.shape case final shape? when covers(shape)) paddock.item,
     ].reversed.toList();
+  }
+
+  /// The paddock a mob dragged from [drag]'s paddock would go to if dropped
+  /// at [at], on the screen: another drawn one in the same property.
+  MappedPaddock? _dropTarget(MobDrag drag, Offset at) {
+    final map = _latest;
+    final box = _dropKey.currentContext?.findRenderObject();
+    if (map == null || box is! RenderBox) return null;
+    final under = _hitsAt(
+      map,
+      _camera.camera,
+      box.globalToLocal(at),
+    ).whereType<PaddockItem>().firstOrNull;
+    final to = under == null ? null : map.paddock(under.id);
+    return to != null &&
+            to.id != drag.from.id &&
+            to.property.id == drag.from.property.id
+        ? to
+        : null;
+  }
+
+  void _dragOver(MobDrag? drag, Offset? at) {
+    final to = drag == null || at == null ? null : _dropTarget(drag, at);
+    _dropOn.value = to;
+    _lit.value = to?.item;
+  }
+
+  void _drop(MobDrag drag, Offset at) {
+    final to = _dropTarget(drag, at);
+    _dragOver(null, null);
+    if (to == null) return;
+    showMoveMobDialog(
+      context,
+      repository: _repository!,
+      from: drag.from.row,
+      mob: drag.mob,
+      to: to.row,
+    );
   }
 
   /// Every drawn shape in the order [ and ] step through them: each
@@ -1450,6 +1506,19 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         dense: !wide,
         onChoose: _choose,
         onDraw: (item) => _go(item, draw: MapDraw.boundary),
+        dropOn: _dropOn,
+        // Out of the way of the paddocks a mob can be dropped on, and back
+        // once it has been.
+        onDragStarted: () {
+          if (!_sheeted || !_detailsSheet.isAttached) return;
+          _sheetBeforeDrag = _detailsSheet.size;
+          _slideSheet(_sheetLowest);
+        },
+        onDragEnd: () {
+          final before = _sheetBeforeDrag;
+          _sheetBeforeDrag = null;
+          if (before != null && _detailsSheet.isAttached) _slideSheet(before);
+        },
       );
     }
 
@@ -1508,6 +1577,7 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
         0.6,
       );
       _sheetStart = start * height;
+      _sheetLowest = heading;
       final controller = _sheet;
 
       return Stack(
@@ -1892,7 +1962,16 @@ class _MapPageState extends State<MapPage> with SingleTickerProviderStateMixin {
       ],
     );
 
-    if (editing == null) return flutterMap;
+    if (editing == null) {
+      // A mob dragged from the details is dropped on its new paddock here.
+      return DragTarget<MobDrag>(
+        onMove: (details) => _dragOver(details.data, details.offset),
+        onLeave: (_) => _dragOver(null, null),
+        onAcceptWithDetails: (details) => _drop(details.data, details.offset),
+        builder: (context, _, _) =>
+            KeyedSubtree(key: _dropKey, child: flutterMap),
+      );
+    }
     return Listener(
       // Back to the map's keys from a button that took them.
       onPointerDown: (_) => _mapKeys.requestFocus(),

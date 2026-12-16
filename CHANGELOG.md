@@ -84,7 +84,13 @@ same commit — a deliberate act, never a side effect of another change.
     away for the map's whole width, and that stays away until shown again.
     They include a link to its page and *Remove boundary*, and a
     paddock's *Record movement*, which opens the movement form with that
-    paddock filled in, as its page's does. A tap
+    paddock filled in, as its page's does. A paddock's mobs can be dragged
+    onto another paddock in its property, which lights as the mob passes
+    over it, to open the form with that move filled in: the mob, both
+    paddocks and its whole head, each still open to change. A mouse drags
+    a mob at once; a finger after a long press, so a swipe still scrolls
+    the details, and on a phone the sheet steps down out of the way while
+    it is dragged. A tap
     off every shape clears the choice. A tap inside a property chooses the
     property first and the paddock under it second, so a property its
     paddocks cover edge to edge is still a tap away; once a paddock is

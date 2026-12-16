@@ -73,6 +73,30 @@ Future<void> showReadyToSellDialog(
   );
 }
 
+/// A move of [mob], the whole of it, from [from] to [to], as a mob dragged
+/// onto another paddock asks for. Everything is filled in and nothing is
+/// fixed: the head, the destination and even the kind can still change.
+Future<void> showMoveMobDialog(
+  BuildContext context, {
+  required LivestockRepository repository,
+  required Paddock from,
+  required MobLine mob,
+  required Paddock to,
+}) {
+  return showFormDialog<void>(
+    context,
+    builder: (context) => _MovementDialog(
+      repository: repository,
+      propertyId: from.propertyId,
+      fromPaddockId: from.id,
+      fromClassId: mob.stockClass.id,
+      kind: MovementKind.move,
+      toPaddockId: to.id,
+      head: mob.head,
+    ),
+  );
+}
+
 /// A form opened from a mob for one job. Its kind is fixed, and so are the
 /// paddock and whatever else the kind implies.
 enum _Shortcut {
@@ -140,6 +164,9 @@ class _MovementDialog extends StatefulWidget {
     this.propertyId,
     this.fromPaddockId,
     this.fromClassId,
+    this.kind,
+    this.toPaddockId,
+    this.head,
     this.shortcut,
     this.title = 'Record movement',
     this.subtitle,
@@ -156,6 +183,15 @@ class _MovementDialog extends StatefulWidget {
   /// Opened from a mob, so is that.
   final String? fromClassId;
 
+  /// The kind to open on, in place of the default, still open to change.
+  final MovementKind? kind;
+
+  /// Where a move goes, when that is known too.
+  final String? toPaddockId;
+
+  /// The head to begin with.
+  final int? head;
+
   final _Shortcut? shortcut;
   final String title;
   final String? subtitle;
@@ -165,13 +201,16 @@ class _MovementDialog extends StatefulWidget {
 }
 
 class _MovementDialogState extends State<_MovementDialog> {
-  late final _head = TextEditingController(text: _death ? '1' : '');
+  late final _head = TextEditingController(
+    text: _death ? '1' : widget.head?.toString() ?? '',
+  );
   final _note = TextEditingController();
   late final _date = TextEditingController(text: shortDate(_day));
   late final _tags = TagSelection(widget.repository)..addListener(_onTags);
 
   late MovementKind _kind =
       widget.shortcut?.kind ??
+      widget.kind ??
       switch (widget.repository.settings.movementKind) {
         final kind when recordableKinds.contains(kind) => kind,
         _ => MovementKind.move,
@@ -250,6 +289,12 @@ class _MovementDialogState extends State<_MovementDialog> {
           widget.fromClassId ??
           (_death && _mobs.length == 1 ? _mobs.single.stockClass.id : null);
       if (_mobs.any((m) => m.stockClass.id == start)) _selectFromClass(start);
+      if (widget.toPaddockId case final to?
+          when _kind == MovementKind.move &&
+              to != _fromPaddockId &&
+              _paddocks.any((p) => p.id == to)) {
+        setState(() => _toPaddockId = to);
+      }
     }
   }
 

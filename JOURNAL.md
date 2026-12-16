@@ -7,6 +7,44 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — Dragging a mob onto another paddock
+
+The richer version of moving stock from the map. Each mob line in a
+paddock's details carries a drag handle; dropped on another drawn paddock
+of the same property, it opens the movement form on a move with the mob,
+both paddocks and the mob's whole head filled in. Nothing is locked, unlike
+the death and ready-to-sell shortcuts: the head is a guess at intent, and
+a drag to the wrong paddock should cost one field, not a cancelled form.
+`showMoveMobDialog` gives the form a kind, a destination and a head for
+that; the destination is only taken when the form opens on a move.
+
+The map is one `DragTarget`, hit-testing the paddock under the pointer
+with the same `_hitsAt` a tap uses, rather than a target per shape: the
+shapes are painted polygons, not widgets. What the drop would choose goes
+into `_lit`, the hover outline, and the card that follows the pointer
+says *Move to …* or, off every paddock, where it can go. A drop there,
+on its own paddock or on another property's opens nothing.
+
+A mouse drags at once and a finger after a long press, two draggables
+nested, each told which devices it takes. One immediate draggable would
+have stolen every swipe meant to scroll the details. On a phone the sheet
+covers most of the map at the height its mobs show, so it steps down to
+its heading as the drag starts and back to where it was when the mob is
+let go.
+
+Checked in Chrome at desktop width with a mouse: the highlight, the card,
+the filled form, and nothing on a drop off the paddocks. The phone frame
+didn't take the browser tool's drags at all, so the phone layout rests on
+the widget tests, touch and mouse. Keyboard users have *Record movement*;
+the drag has no keyboard path of its own.
+
+While setting up the test data, an intake recorded in the local web build
+was missing after a reload, twice, while two other reloads kept theirs.
+Both losses followed pages where the browser tool had dispatched
+synthetic pointer events, so it may be an artefact of that, but the web
+build stores through drift's shared IndexedDB worker here and on Vercel
+(no cross-origin isolation headers), and that's worth ruling out properly.
+
 ## 2026-12-16 — Recording a movement from the map
 
 The first of the plan's "Beyond 9" items. A paddock's details on the map
