@@ -107,55 +107,141 @@ class AdaptiveScaffold extends StatelessWidget {
     }
 
     final appTitle = title;
-    return Scaffold(
-      appBar: appTitle == null || fullScreen ? null : _Header(appTitle),
-      body: Row(
-        children: [
-          if (fullScreen)
-            const SizedBox.shrink()
-          else if (sizeClass.usesExtendedRail)
-            _region(
-              FocusRegion.navigation,
-              ExtendedRail(
-                destinations: destinations,
-                selectedIndex: selectedIndex,
-                onDestinationSelected: onDestinationSelected,
+    return _SkipToContent(
+      shown: !fullScreen,
+      builder: (content) => Scaffold(
+        appBar: appTitle == null || fullScreen ? null : _Header(appTitle),
+        body: Row(
+          children: [
+            if (fullScreen)
+              const SizedBox.shrink()
+            else if (sizeClass.usesExtendedRail)
+              _region(
+                FocusRegion.navigation,
+                ExtendedRail(
+                  destinations: destinations,
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: onDestinationSelected,
+                ),
+              )
+            else
+              _region(
+                FocusRegion.navigation,
+                NavigationRail(
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: onDestinationSelected,
+                  labelType: NavigationRailLabelType.all,
+                  // A landscape phone is wide enough for the rail and too
+                  // short to show every destination.
+                  scrollable: true,
+                  destinations: [
+                    for (final d in destinations)
+                      NavigationRailDestination(
+                        icon: Icon(d.icon),
+                        selectedIcon: Icon(d.selectedIcon),
+                        label: Text(d.label),
+                      ),
+                  ],
+                ),
               ),
-            )
-          else
-            _region(
-              FocusRegion.navigation,
-              NavigationRail(
-                selectedIndex: selectedIndex,
-                onDestinationSelected: onDestinationSelected,
-                labelType: NavigationRailLabelType.all,
-                // A landscape phone is wide enough for the rail and too
-                // short to show every destination.
-                scrollable: true,
-                destinations: [
-                  for (final d in destinations)
-                    NavigationRailDestination(
-                      icon: Icon(d.icon),
-                      selectedIcon: Icon(d.selectedIcon),
-                      label: Text(d.label),
-                    ),
-                ],
+            if (!fullScreen) const VerticalDivider(width: 1, thickness: 1),
+            // The bar sits beside the rail, over the content only, matching
+            // pages that draw their own. Keyed, so the rail going leaves it
+            // where it is.
+            Expanded(
+              key: const ValueKey('page'),
+              child: _page(
+                appBar == null || fullScreen
+                    ? Focus(
+                        focusNode: content,
+                        includeSemantics: false,
+                        child: body,
+                      )
+                    : Scaffold(
+                        appBar: appBar,
+                        body: Focus(
+                          focusNode: content,
+                          includeSemantics: false,
+                          child: body,
+                        ),
+                      ),
               ),
             ),
-          if (!fullScreen) const VerticalDivider(width: 1, thickness: 1),
-          // The bar sits beside the rail, over the content only, matching
-          // pages that draw their own. Keyed, so the rail going leaves it
-          // where it is.
-          Expanded(
-            key: const ValueKey('page'),
-            child: _page(
-              appBar == null || fullScreen
-                  ? body
-                  : Scaffold(appBar: appBar, body: body),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A link Tab reaches first, past the rail and the page's trail to the page
+/// itself. It is out of sight until it has the focus, as a web page's is.
+class _SkipToContent extends StatefulWidget {
+  const _SkipToContent({required this.shown, required this.builder});
+
+  final bool shown;
+
+  /// Given the node to put around the page, which the link skips into.
+  final Widget Function(FocusNode content) builder;
+
+  @override
+  State<_SkipToContent> createState() => _SkipToContentState();
+}
+
+class _SkipToContentState extends State<_SkipToContent> {
+  final _content = FocusNode(
+    debugLabel: 'Content',
+    skipTraversal: true,
+    canRequestFocus: false,
+  );
+  var _focused = false;
+
+  @override
+  void dispose() {
+    _content.dispose();
+    super.dispose();
+  }
+
+  void _skip() {
+    final first = firstStopIn(_content);
+    if (first == null) {
+      FocusManager.instance.primaryFocus?.nextFocus();
+      return;
+    }
+    first.requestFocus();
+    revealFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        widget.builder(_content),
+        if (widget.shown)
+          Positioned(
+            left: 8,
+            top: 8,
+            child: FocusTraversalOrder(
+              order: FocusRegion.skip,
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onFocusChange: (focused) => setState(() => _focused = focused),
+                child: IgnorePointer(
+                  ignoring: !_focused,
+                  child: Opacity(
+                    opacity: _focused ? 1 : 0,
+                    alwaysIncludeSemantics: true,
+                    child: FilledButton(
+                      onPressed: _skip,
+                      child: const Text('Skip to content'),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }

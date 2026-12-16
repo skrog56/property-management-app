@@ -192,8 +192,13 @@ void main() {
         ],
       );
 
-      /// What Tab reaches, from the first stop round to it again.
-      Future<List<String>> tabRound(WidgetTester tester, double width) async {
+      /// The columns, and with [hidden] a page before them kept but not
+      /// shown, as a destination's branch is while another is open.
+      Future<void> pumpColumns(
+        WidgetTester tester,
+        double width, {
+        bool hidden = false,
+      }) async {
         tester.view.devicePixelRatio = 1.0;
         tester.view.physicalSize = Size(width, 900);
         addTearDown(tester.view.reset);
@@ -223,6 +228,16 @@ void main() {
               body: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (hidden)
+                    TickerMode(
+                      enabled: false,
+                      child: Offstage(
+                        child: TextButton(
+                          onPressed: () {},
+                          child: const Text('Hidden'),
+                        ),
+                      ),
+                    ),
                   Expanded(child: column('Left', 0)),
                   Expanded(child: column('Right', 100)),
                 ],
@@ -231,22 +246,26 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+      }
 
-        String focused() {
-          final context = FocusManager.instance.primaryFocus!.context!;
-          final tip = context.findAncestorWidgetOfExactType<Tooltip>();
-          final texts = find.descendant(
-            of: find.byElementPredicate((e) => e == context),
-            matching: find.byType(Text),
-          );
-          return tip?.message ?? tester.widget<Text>(texts.first).data!;
-        }
+      String focused(WidgetTester tester) {
+        final context = FocusManager.instance.primaryFocus!.context!;
+        final tip = context.findAncestorWidgetOfExactType<Tooltip>();
+        final texts = find.descendant(
+          of: find.byElementPredicate((e) => e == context),
+          matching: find.byType(Text),
+        );
+        return tip?.message ?? tester.widget<Text>(texts.first).data!;
+      }
 
+      /// What Tab reaches, from the first stop round to it again.
+      Future<List<String>> tabRound(WidgetTester tester, double width) async {
+        await pumpColumns(tester, width);
         final round = <String>[];
         for (var i = 0; i < 20; i++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pump();
-          final now = focused();
+          final now = focused(tester);
           if (round.isNotEmpty && now == round.first) break;
           round.add(now);
         }
@@ -257,6 +276,7 @@ void main() {
         tester,
       ) async {
         expect(await tabRound(tester, 1000), [
+          'Skip to content',
           'Platform',
           'Paddocks',
           'About',
@@ -321,6 +341,33 @@ void main() {
             tester.getRect(find.byType(SingleChildScrollView)).top,
           ),
         );
+      });
+
+      testWidgets('skips the rail and the trail into the page', (tester) async {
+        await pumpColumns(tester, 1000, hidden: true);
+        final link = find.ancestor(
+          of: find.text('Skip to content'),
+          matching: find.byType(Opacity),
+        );
+        expect(tester.widget<Opacity>(link).opacity, 0);
+        expect(find.text('Skip to content').hitTestable(), findsNothing);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(focused(tester), 'Skip to content');
+        expect(tester.widget<Opacity>(link).opacity, 1);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(focused(tester), 'Left 1');
+        expect(tester.widget<Opacity>(link).opacity, 0);
+      });
+
+      testWidgets('offers no skip on a phone, with no rail to skip', (
+        tester,
+      ) async {
+        await pumpColumns(tester, 420);
+        expect(find.text('Skip to content'), findsNothing);
       });
 
       testWidgets('goes bar, the page, then the bottom bar on a phone', (

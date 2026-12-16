@@ -1854,7 +1854,17 @@ void main() {
     Future<List<String>> tabCycle(WidgetTester tester) async {
       final map = tester.getRect(find.byType(FlutterMap));
       String place() {
-        final at = FocusManager.instance.primaryFocus!.rect;
+        final focused = FocusManager.instance.primaryFocus!;
+        if (find
+            .descendant(
+              of: find.byElementPredicate((e) => e == focused.context),
+              matching: find.text('Skip to content'),
+            )
+            .evaluate()
+            .isNotEmpty) {
+          return 'skip';
+        }
+        final at = focused.rect;
         if (at.right <= map.left) return 'rail';
         if (at.left >= map.right) return 'panel';
         if (at.bottom <= map.top) return 'banner';
@@ -1884,7 +1894,7 @@ void main() {
         width: 1300,
         mapServices: MapServices(tiles: false, places: _NoPlaces()),
       );
-      expect(await tabCycle(tester), ['map', 'panel', 'rail']);
+      expect(await tabCycle(tester), ['map', 'panel', 'skip', 'rail']);
     });
 
     testPage('Tab goes through the banner, map and panel while drawing', (
@@ -1897,7 +1907,13 @@ void main() {
         width: 1300,
       );
       await drain(tester);
-      expect(await tabCycle(tester), ['map', 'panel', 'rail', 'banner']);
+      expect(await tabCycle(tester), [
+        'map',
+        'panel',
+        'skip',
+        'rail',
+        'banner',
+      ]);
     });
 
     testPage('zooms glide, and quick presses add up', (tester) async {

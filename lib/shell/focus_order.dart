@@ -26,7 +26,7 @@ class _RevealingNext extends NextFocusAction {
   @override
   bool invoke(NextFocusIntent intent) {
     final moved = super.invoke(intent);
-    _revealFocus();
+    revealFocus();
     return moved;
   }
 }
@@ -35,14 +35,16 @@ class _RevealingPrevious extends PreviousFocusAction {
   @override
   bool invoke(PreviousFocusIntent intent) {
     final moved = super.invoke(intent);
-    _revealFocus();
+    revealFocus();
     return moved;
   }
 }
 
+/// Scrolls what has just been given the focus into view, whichever side of
+/// the view it is on.
 // The focus manager applies the move in a microtask of its own, queued
 // before this one.
-void _revealFocus() => scheduleMicrotask(() {
+void revealFocus() => scheduleMicrotask(() {
   final context = FocusManager.instance.primaryFocus?.context;
   if (context == null || !context.mounted) return;
   for (final policy in [
@@ -90,13 +92,28 @@ class _MenuArrows extends ContextAction<ScrollIntent> {
   }
 }
 
-/// Where each part of the window comes when Tab goes round it: the
-/// navigation, a page's bar, the page, then a phone's bottom bar.
+/// Where each part of the window comes when Tab goes round it: the skip
+/// link, the navigation, a page's bar, the page, then a phone's bottom bar.
 abstract final class FocusRegion {
-  static const bar = NumericFocusOrder(0);
-  static const navigation = NumericFocusOrder(1);
-  static const page = NumericFocusOrder(2);
-  static const bottomBar = NumericFocusOrder(3);
+  static const skip = NumericFocusOrder(0);
+  static const bar = NumericFocusOrder(1);
+  static const navigation = NumericFocusOrder(2);
+  static const page = NumericFocusOrder(3);
+  static const bottomBar = NumericFocusOrder(4);
+}
+
+/// The first stop within [node], as built, leaving out a page not shown: a
+/// covered route, or a destination's branch kept while another is open.
+FocusNode? firstStopIn(FocusNode node) {
+  bool shown(FocusNode stop) => switch (stop.context) {
+    final context? => TickerMode.getValuesNotifier(context).value.enabled,
+    null => false,
+  };
+  final stops = [
+    for (final stop in node.traversalDescendants)
+      if (stop is! FocusScopeNode && shown(stop)) stop,
+  ];
+  return TreeOrderTraversalPolicy().sortDescendants(stops, node).firstOrNull;
 }
 
 /// Orders a page's controls as they are built, a section, a column or a

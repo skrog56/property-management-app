@@ -34,6 +34,9 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Added
 
+- **Skip to content.** On a window with a rail, the first stop for Tab is
+  a link past the rail and the page's trail to the page itself. It shows
+  only while it has the focus.
 - **A mob's menu on its paddock's page has *Move…***, which opens the
   movement form on a move of the whole mob, with only where it goes left
   to choose.

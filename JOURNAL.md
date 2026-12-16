@@ -51,8 +51,23 @@ way.
   press, but not on focus.
 
 Rating for the keyboard now: about 7/10. Everything is reachable, in a
-sensible order, with a ring. Still missing: skip links and shortcuts for
-common actions.
+sensible order, with a ring. Shortcuts for common actions are still
+missing.
+
+**Skip to content.** Added last. Probing it showed that it is worth less
+than expected. On a fresh page the focus starts inside the page's own
+route, so the first Tab already goes to the content. The rail comes first
+only once Tab has gone round. The link sits first in `FocusRegion`, out of
+sight until focused, and jumps to `firstStopIn` the page. That is the
+first stop as built, leaving out pages whose tickers are off: a covered
+route, or a destination's branch kept while another is open. go_router
+only puts those offstage, so they still hold focusable nodes. While
+probing, a semantics assertion
+(`identical(childRenderObject, parentRenderObject)`) was thrown twice, as
+Enter on a Home tile opened Properties. It was gone before any change
+that could explain it, and wouldn't come back in four reruns. The `Focus`
+around the page now carries no semantics, which is right anyway, but it
+is not known to be the fix. If the assertion shows again, start there.
 
 **Arrows in a menu.** Earlier in the session, a mob's menu opened with the
 mouse didn't answer Up or Down in the browser. The cause wasn't the mouse.
