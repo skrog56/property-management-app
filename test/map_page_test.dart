@@ -1126,6 +1126,67 @@ void main() {
       );
     });
 
+    testPage('the keys reach the sheet\'s top and step it', (tester) async {
+      await pumpRouted(
+        tester,
+        repository: repo,
+        location: '/map?paddock=$northFlat',
+        width: 360,
+      );
+      double sheetTop() => tester
+          .getTopLeft(
+            find
+                .descendant(
+                  of: find.byType(DraggableScrollableSheet),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .dy;
+      bool ringed() =>
+          (tester
+                      .widget<DecoratedBox>(
+                        find.byKey(const ValueKey('grabber')),
+                      )
+                      .decoration
+                  as BoxDecoration)
+              .border !=
+          null;
+
+      expect(ringed(), isFalse);
+      for (var i = 0; i < 30 && !ringed(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(ringed(), isTrue);
+
+      final start = sheetTop();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await settle(tester);
+      final whole = sheetTop();
+      expect(whole, lessThan(start));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      expect(sheetTop(), closeTo(start, 1));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      final heading = sheetTop();
+      expect(heading, greaterThan(start));
+      // Already as low as it goes.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await settle(tester);
+      expect(sheetTop(), closeTo(heading, 1));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await settle(tester);
+      expect(sheetTop(), closeTo(start, 1));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(tester);
+      expect(sheetTop(), closeTo(whole, 1));
+      expect(ringed(), isTrue);
+    });
+
     testPage('a legend rides above the sheet', (tester) async {
       await ColourBy.rested.keep(repo.settings);
       await pumpRouted(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' show Client;
@@ -98,23 +100,151 @@ enum MapBase {
   /// The credit each server's terms ask for, left open for at least the five
   /// seconds OpenStreetMap's do, naming the place names' sources while
   /// [placeNames] are drawn.
-  Widget attribution({bool placeNames = true}) => ExpandableAttributionLayer(
-    initialExpansionDuration: const Duration(seconds: 6),
-    expandedBuilder: (context) => switch (this) {
-      satellite => Text(
+  Widget attribution({bool placeNames = true}) =>
+      MapCredit(base: this, placeNames: placeNames);
+}
+
+/// [MapBase.attribution]: flutter_map's `ExpandableAttributionLayer` as it
+/// looks and behaves, but with a button and link the keys can reach, which
+/// its own are not.
+class MapCredit extends StatefulWidget {
+  const MapCredit({super.key, required this.base, this.placeNames = true});
+
+  final MapBase base;
+  final bool placeNames;
+
+  /// How long it stays open at first, whatever the map does.
+  static const opening = Duration(seconds: 6);
+
+  @override
+  State<MapCredit> createState() => _MapCreditState();
+}
+
+class _MapCreditState extends State<MapCredit> {
+  bool _open = true;
+  late final Timer _opening;
+  StreamSubscription<MapEvent>? _moves;
+
+  @override
+  void initState() {
+    super.initState();
+    _opening = Timer(MapCredit.opening, () => _show(false));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Once open long enough, a hand on the map puts it away.
+    _moves ??= MapController.maybeOf(context)?.mapEventStream.listen((event) {
+      if (_open &&
+          !_opening.isActive &&
+          ExpandableAttributionLayer.defaultMinimizeOnMapEvent(event)) {
+        _show(false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _opening.cancel();
+    _moves?.cancel();
+    super.dispose();
+  }
+
+  void _show(bool open) {
+    if (mounted && open != _open) setState(() => _open = open);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final background =
+        MapOptions.maybeOf(context)?.backgroundColor ?? const Color(0xFFE0E0E0);
+    final foreground = HSLColor.fromColor(background).lightness > 0.5
+        ? Colors.black
+        : Colors.white;
+    final ring = WidgetStateBorderSide.resolveWith(
+      (states) => states.contains(WidgetState.focused)
+          ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)
+          : BorderSide.none,
+    );
+
+    final credit = switch (widget.base) {
+      MapBase.satellite => Text(
         'Powered by Esri · Imagery: Esri, Vantor, Earthstar Geographics, '
         'and the GIS User Community'
-        '${placeNames ? ' · Places: Esri, HERE, Garmin, '
+        '${widget.placeNames ? ' · Places: Esri, HERE, Garmin, '
                   '© OpenStreetMap contributors' : ''}',
       ),
-      streets => GestureDetector(
-        onTap: () =>
-            launchUrl(Uri.parse('https://www.openstreetmap.org/copyright')),
-        child: const Text(
-          '© OpenStreetMap contributors',
-          style: TextStyle(decoration: TextDecoration.underline),
+      // One node, a link that is a button, rather than a link around one.
+      MapBase.streets => MergeSemantics(
+        child: Semantics(
+          link: true,
+          child: TextButton(
+            onPressed: () =>
+                launchUrl(Uri.parse('https://www.openstreetmap.org/copyright')),
+            style: TextButton.styleFrom(
+              foregroundColor: foreground,
+              textStyle: const TextStyle(
+                fontSize: 13,
+                decoration: TextDecoration.underline,
+              ),
+              minimumSize: Size.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              side: ring,
+            ),
+            child: const Text('© OpenStreetMap contributors'),
+          ),
         ),
       ),
-    },
-  );
+    };
+
+    return DefaultTextStyle.merge(
+      style: TextStyle(fontSize: 13, color: foreground),
+      child: Align(
+        alignment: AlignmentDirectional.bottomEnd,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeInOut,
+              alignment: AlignmentDirectional.centerEnd,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (_open)
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 3, 6, 3),
+                        child: credit,
+                      ),
+                    ),
+                  IconButton(
+                    onPressed: () => _show(!_open),
+                    tooltip: _open ? 'Hide credit' : 'Show credit',
+                    icon: Icon(_open ? Icons.info_outline : Icons.info),
+                    iconSize: 20,
+                    color: foreground,
+                    padding: const EdgeInsets.all(4),
+                    constraints: const BoxConstraints.tightFor(
+                      width: 28,
+                      height: 28,
+                    ),
+                    style: IconButton.styleFrom(side: ring),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

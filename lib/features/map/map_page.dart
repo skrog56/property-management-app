@@ -2464,73 +2464,104 @@ class _SidePanel extends StatelessWidget {
 }
 
 /// The top of the sheet, which drags it between [stops], from its heading
-/// alone to the map's whole height, and steps it on a tap.
-class _Grabber extends StatelessWidget {
+/// alone to the map's whole height, and steps it on a tap. From the keys,
+/// Enter or Space steps it as a tap does, and the arrows a stop up or down.
+class _Grabber extends StatefulWidget {
   const _Grabber({required this.sheet, required this.stops});
 
   final DraggableScrollableController sheet;
   final List<double> stops;
 
+  @override
+  State<_Grabber> createState() => _GrabberState();
+}
+
+class _GrabberState extends State<_Grabber> {
+  bool _ringed = false;
+
+  DraggableScrollableController get _sheet => widget.sheet;
+  List<double> get _stops => widget.stops;
+
+  void _go(double to) => _sheet.animateTo(
+    to,
+    duration: const Duration(milliseconds: 200),
+    curve: Curves.easeOut,
+  );
+
+  double? get _up => _stops.where((s) => s > _sheet.size + 0.01).firstOrNull;
+
+  double? get _down => _stops.where((s) => s < _sheet.size - 0.01).lastOrNull;
+
   void _settle(double velocity) {
-    final size = sheet.size;
-    final double target;
-    if (velocity < -300) {
-      target = stops.firstWhere(
-        (s) => s > size + 0.01,
-        orElse: () => stops.last,
-      );
-    } else if (velocity > 300) {
-      target = stops.lastWhere(
-        (s) => s < size - 0.01,
-        orElse: () => stops.first,
-      );
-    } else {
-      target = stops.reduce(
+    final size = _sheet.size;
+    _go(switch (velocity) {
+      < -300 => _up ?? _stops.last,
+      > 300 => _down ?? _stops.first,
+      _ => _stops.reduce(
         (a, b) => (a - size).abs() <= (b - size).abs() ? a : b,
-      );
-    }
-    sheet.animateTo(
-      target,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-    );
+      ),
+    });
   }
 
   /// The next stop up, or back to the heading from the top.
-  void _step() {
-    final size = sheet.size;
-    sheet.animateTo(
-      stops.firstWhere((s) => s > size + 0.01, orElse: () => stops.first),
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-    );
-  }
+  void _step() => _go(_up ?? _stops.first);
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      label: 'Resize details',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _step,
-        onVerticalDragUpdate: (drag) => sheet.jumpTo(
-          (sheet.size - drag.delta.dy / sheet.sizeToPixels(1)).clamp(
-            stops.first,
-            stops.last,
-          ),
+    return FocusableActionDetector(
+      onShowFocusHighlight: (on) => setState(() => _ringed = on),
+      shortcuts: const {
+        SingleActivator(LogicalKeyboardKey.arrowUp): _StepIntent(up: true),
+        SingleActivator(LogicalKeyboardKey.arrowDown): _StepIntent(up: false),
+      },
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) => _step(),
         ),
-        onVerticalDragEnd: (drag) => _settle(drag.velocity.pixelsPerSecond.dy),
-        child: SizedBox(
-          height: 24,
-          child: Center(
-            child: Container(
-              width: 32,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colors.onSurfaceVariant.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
+        _StepIntent: CallbackAction<_StepIntent>(
+          onInvoke: (intent) {
+            if ((intent.up ? _up : _down) case final to?) _go(to);
+            return null;
+          },
+        ),
+      },
+      child: Semantics(
+        button: true,
+        label: 'Resize details',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _step,
+          onVerticalDragUpdate: (drag) => _sheet.jumpTo(
+            (_sheet.size - drag.delta.dy / _sheet.sizeToPixels(1)).clamp(
+              _stops.first,
+              _stops.last,
+            ),
+          ),
+          onVerticalDragEnd: (drag) =>
+              _settle(drag.velocity.pixelsPerSecond.dy),
+          child: SizedBox(
+            height: 24,
+            child: Center(
+              child: DecoratedBox(
+                key: const ValueKey('grabber'),
+                decoration: BoxDecoration(
+                  border: _ringed
+                      ? Border.all(color: colors.primary, width: 2)
+                      : null,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Container(
+                    width: 32,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colors.onSurfaceVariant.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -2538,6 +2569,12 @@ class _Grabber extends StatelessWidget {
       ),
     );
   }
+}
+
+class _StepIntent extends Intent {
+  const _StepIntent({required this.up});
+
+  final bool up;
 }
 
 /// What the map shows: its base, the names over it, and what colours the

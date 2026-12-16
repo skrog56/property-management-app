@@ -62,6 +62,9 @@ same commit — a deliberate act, never a side effect of another change.
     it as a click there would, property first, then the paddock in it. [
     and ] step to the shape before or after, each property then its
     paddocks, and bring it under the crosshair.
+  - **The tiles' credit** sits in the map's corner, open for its first six
+    seconds and then folded to an ⓘ button that opens it again. Tab reaches
+    the button, and on the street map the link to OpenStreetMap's terms.
   - A scale bar sits in the map's bottom corner.
   - **Full screen**, from the map's controls, puts the app's navigation and
     header away so the map has the whole window. In a browser it takes the
@@ -92,7 +95,9 @@ same commit — a deliberate act, never a side effect of another change.
     head, or up to the map's whole height, and steps up with a tap on its
     top. The map keeps its whole height behind it, and its scale and the
     imagery's credit rise with the sheet so it never covers them. Drawing
-    uses the same sheet.
+    uses the same sheet. From the keyboard, Tab reaches its top, where
+    Enter or Space steps it as a tap does and the arrows move it a stop up
+    or down.
   - On a wide window, with nothing chosen, the panel lists every property and
     paddock and says which aren't drawn yet.
   - **The map is one page, with no bar.** Choosing, drawing and measuring

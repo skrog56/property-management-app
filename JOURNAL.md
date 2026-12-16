@@ -7,6 +7,31 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — The sheet's top and the map's credit from the keyboard
+
+The last two pointer-only pieces the keyboard review found.
+
+The narrow window's sheet is resized from its top, a `GestureDetector` that
+dragged it and stepped it on a tap, which Tab passed over. It is now a
+`FocusableActionDetector` as well: Enter or Space steps it as a tap does,
+up through its stops and back to its heading from the top, and the up and
+down arrows move it a stop either way and stop at the ends. The handle is
+four pixels tall, too thin for a focus ring of its own, so a ring is drawn
+around it with a little room. The drawing sheet is the same widget.
+
+The tiles' credit was flutter_map's `ExpandableAttributionLayer`, whose
+toggle is a `GestureDetector` too, with no way in from outside to make it
+focusable: the builder it offers for wrapping the button doesn't pass the
+toggle. The OpenStreetMap link was another `GestureDetector`. Both are now
+`MapCredit`, in `map_tiles.dart`, which looks and behaves as the layer
+did: open for its first six seconds whatever happens, then folded away by
+a hand on the map, by flutter_map's own rule for which events count. Its
+toggle is an `IconButton` and its link a `TextButton` merged with link
+semantics, so a screen reader hears one link, and both draw a ring when
+focused. On Home the preview's credit is reachable the same way.
+
+Not yet tried by hand. That closes the keyboard review's list.
+
 ## 2026-12-16 — Choosing a shape from the keyboard
 
 The keyboard could reach the map, pan and zoom it, and draw on it, but not
@@ -40,8 +65,7 @@ now. A mouse resting on a property while zoomed in would have stuttered
 the same way.
 
 Not tried by hand in a browser yet, only in widget tests, at 360 and
-1300 dp. Still open from the keyboard review: the narrow sheet's grabber
-and the OpenStreetMap credit link.
+1300 dp.
 
 ## 2026-12-16 — Areas with their thousands grouped
 

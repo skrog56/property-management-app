@@ -286,7 +286,9 @@ led and found by its animal.
 Esri's terms want an account once the app has real users, so the satellite
 source must move to a keyed plan before then. OpenStreetMap blocks a native app
 that doesn't name itself (`userAgentPackageName`) and wants its credit shown for
-at least five seconds, which the attribution layer does: keep it.
+at least five seconds, which `MapCredit` does: keep it. It stands in for
+flutter_map's `ExpandableAttributionLayer`, whose button and link the keys
+can't reach.
 
 **Nominatim allows one request a second, never one per keystroke**, and wants
 results kept. `NominatimSearch` keeps to all three. Don't make the place search
