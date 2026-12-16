@@ -934,19 +934,11 @@ class MeasurePanel extends StatelessWidget {
               segments: const [
                 ButtonSegment(
                   value: false,
-                  label: Ringed(
-                    fromAbove: true,
-                    shape: Ringed.link,
-                    child: Text('Distance'),
-                  ),
+                  label: Ringed(fromAbove: true, child: Text('Distance')),
                 ),
                 ButtonSegment(
                   value: true,
-                  label: Ringed(
-                    fromAbove: true,
-                    shape: Ringed.link,
-                    child: Text('Area'),
-                  ),
+                  label: Ringed(fromAbove: true, child: Text('Area')),
                 ),
               ],
               selected: {area},

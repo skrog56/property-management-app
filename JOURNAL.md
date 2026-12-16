@@ -23,8 +23,17 @@ outline reaching 1 px in, and an outside ring, reaching none, made a
 focused chip 2 px narrower. The search bar's pill chips already had
 their own. A segmented button gives its segments a theme of its own,
 without the buttons' ring, so each segment's label is `Ringed`
-`fromAbove`, as a tab is. The ring is around the label, not the whole
-segment. Dropdown fields take the focused border, as text fields do.
+`fromAbove`, as a tab is. Dropdown fields take the focused border, as
+text fields do.
+
+A ring around a segment's label, in the middle of the segment, read as
+marking the icon, not the segment. `fromAbove` now draws at the edge of
+what has the focus, from the focused node's rect, rather than around its
+child: a tab is ringed across its share of the bar, and a segment just
+inside the outline, following its rounded ends. Nothing in a segment has
+the outline's height, which is shorter than the segment's tap target and
+centred in it, so the ring takes the height the segmented button gives
+its outline, 40 px less the density's.
 
 ## 2026-12-16 — Focus rings on rows and cards
 

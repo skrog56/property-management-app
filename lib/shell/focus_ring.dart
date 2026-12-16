@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 /// A ring while focused, for a button whose own focus highlight is too faint
 /// to find, as on the controls over the map.
@@ -44,14 +47,37 @@ class Ringed extends StatelessWidget {
   final bool halo;
 
   /// Whether [child] is inside what takes the focus rather than around it,
-  /// as a tab is inside the ink a [TabBar] gives it.
+  /// as a tab is inside the ink a [TabBar] gives it, or a segment's label in
+  /// its segment. The ring is drawn at the edge of what has the focus, in
+  /// a [SegmentedButton] just inside its outline, rather than around
+  /// [child].
   final bool fromAbove;
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    if (fromAbove) {
+      return OwnFocus(
+        fromAbove: true,
+        builder: (context, focused) => _EdgeRing(
+          node: focused
+              ? Focus.maybeOf(context, createDependency: false)
+              : null,
+          side: focusRing(colors).resolve({WidgetState.focused})!,
+          shape: shape,
+          bar: context
+              .findAncestorStateOfType<State<SegmentedButton<Object?>>>()
+              ?.context,
+          // As SegmentedButton sizes its outline, which a tap target
+          // taller than it is centred around.
+          barHeight: 40 + theme.visualDensity.baseSizeAdjustment.dy,
+          child: child,
+        ),
+      );
+    }
     Decoration edge(BorderSide side) => ShapeDecoration(
       shape: shape.copyWith(
         side: side.copyWith(strokeAlign: shape.side.strokeAlign),
@@ -119,4 +145,84 @@ class _OwnFocusState extends State<OwnFocus> {
   @override
   Widget build(BuildContext context) =>
       Focus(focusNode: _around, child: widget.builder(context, _focused));
+}
+
+/// Rings [node]'s rect, the edge of what [child] is inside, or within [bar]
+/// the part of its outline that rect takes.
+class _EdgeRing extends SingleChildRenderObjectWidget {
+  const _EdgeRing({
+    required this.node,
+    required this.side,
+    required this.shape,
+    required this.bar,
+    required this.barHeight,
+    super.child,
+  });
+
+  final FocusNode? node;
+  final BorderSide side;
+  final OutlinedBorder shape;
+  final BuildContext? bar;
+  final double barHeight;
+
+  @override
+  _RenderEdgeRing createRenderObject(BuildContext context) =>
+      _RenderEdgeRing(this);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderEdgeRing renderObject) {
+    renderObject
+      ..ring = this
+      ..markNeedsPaint();
+  }
+}
+
+class _RenderEdgeRing extends RenderProxyBox {
+  _RenderEdgeRing(this.ring);
+
+  _EdgeRing ring;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    final node = ring.node;
+    if (node == null || node.context == null) return;
+    Rect local(Rect global) => Rect.fromPoints(
+      globalToLocal(global.topLeft),
+      globalToLocal(global.bottomRight),
+    ).shift(offset);
+    final cell = local(node.rect);
+    final canvas = context.canvas;
+
+    final barBox = ring.bar?.findRenderObject();
+    if (barBox is! RenderBox || !barBox.hasSize) {
+      ring.shape.copyWith(side: ring.side).paint(canvas, cell);
+      return;
+    }
+    final whole = local(barBox.localToGlobal(Offset.zero) & barBox.size);
+    final outline = Rect.fromCenter(
+      center: whole.center,
+      width: whole.width,
+      height: math.min(whole.height, ring.barHeight),
+    );
+    // The segments are clipped inside the 1 px outline, and the ring's
+    // stroke is centred on its path, so the path runs 2 px in from the
+    // outline and 1.5 px clear of each divider.
+    final inset = 1 + ring.side.width / 2;
+    canvas.drawPath(
+      Path.combine(
+        PathOperation.intersect,
+        const StadiumBorder().getOuterPath(outline.deflate(inset)),
+        Path()..addRect(
+          Rect.fromLTRB(
+            cell.left + inset - 0.5,
+            outline.top,
+            cell.right - inset + 0.5,
+            outline.bottom,
+          ),
+        ),
+      ),
+      ring.side.toPaint(),
+    );
+  }
 }

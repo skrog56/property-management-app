@@ -84,13 +84,7 @@ class _SettingsPageState extends State<SettingsPage>
           controller: _tabs,
           tabs: [
             for (final label in ['Settings', 'Data'])
-              Ringed(
-                fromAbove: true,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Tab(text: label),
-                ),
-              ),
+              Ringed(fromAbove: true, child: Tab(text: label)),
           ],
         ),
         Expanded(
@@ -350,11 +344,7 @@ class _SettingsTabState extends State<_SettingsTab> {
                     for (final unit in AreaUnit.values)
                       ButtonSegment(
                         value: unit,
-                        label: Ringed(
-                          fromAbove: true,
-                          shape: Ringed.link,
-                          child: Text(unit.label),
-                        ),
+                        label: Ringed(fromAbove: true, child: Text(unit.label)),
                       ),
                   ],
                   selected: {settings.areaUnit},
@@ -395,27 +385,15 @@ class _SettingsTabState extends State<_SettingsTab> {
                   segments: const [
                     ButtonSegment(
                       value: ThemeMode.system,
-                      label: Ringed(
-                        fromAbove: true,
-                        shape: Ringed.link,
-                        child: Text('System'),
-                      ),
+                      label: Ringed(fromAbove: true, child: Text('System')),
                     ),
                     ButtonSegment(
                       value: ThemeMode.light,
-                      label: Ringed(
-                        fromAbove: true,
-                        shape: Ringed.link,
-                        child: Text('Light'),
-                      ),
+                      label: Ringed(fromAbove: true, child: Text('Light')),
                     ),
                     ButtonSegment(
                       value: ThemeMode.dark,
-                      label: Ringed(
-                        fromAbove: true,
-                        shape: Ringed.link,
-                        child: Text('Dark'),
-                      ),
+                      label: Ringed(fromAbove: true, child: Text('Dark')),
                     ),
                   ],
                   selected: {settings.themeMode},

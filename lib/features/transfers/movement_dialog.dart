@@ -532,11 +532,7 @@ class _MovementDialogState extends State<_MovementDialog> {
               for (final kind in recordableKinds)
                 ButtonSegment(
                   value: kind,
-                  icon: Ringed(
-                    fromAbove: true,
-                    shape: Ringed.link,
-                    child: Icon(kind.icon),
-                  ),
+                  icon: Ringed(fromAbove: true, child: Icon(kind.icon)),
                   tooltip: kind.label,
                 ),
             ],

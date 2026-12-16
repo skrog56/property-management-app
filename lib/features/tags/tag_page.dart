@@ -245,11 +245,7 @@ class _ReplaceDialogState extends State<_ReplaceDialog> {
             for (final scheme in TagScheme.values)
               ButtonSegment(
                 value: scheme,
-                label: Ringed(
-                  fromAbove: true,
-                  shape: Ringed.link,
-                  child: Text(scheme.label),
-                ),
+                label: Ringed(fromAbove: true, child: Text(scheme.label)),
               ),
           ],
           selected: {_scheme},

@@ -31,6 +31,32 @@ BorderSide ringOf(WidgetTester tester, Finder row) =>
             as OutlinedBorder)
         .side;
 
+/// Whether what [box] paints holds a ring in [color] whose bounds take in
+/// [at], given in [box]'s own coordinates, and lie within [within].
+Matcher ringAround(Color color, Offset at, {Rect? within}) =>
+    (paints..something((method, args) {
+          final paint = args.whereType<Paint>().firstOrNull;
+          if (paint == null || paint.color.toARGB32() != color.toARGB32()) {
+            return false;
+          }
+          final bounds = switch (args.first) {
+            final Path path => path.getBounds(),
+            final RRect rrect => rrect.outerRect,
+            final Rect rect => rect,
+            _ => null,
+          };
+          return bounds != null &&
+              bounds.contains(at) &&
+              (within == null ||
+                  within.inflate(0.01).expandToInclude(bounds) ==
+                      within.inflate(0.01));
+        }))
+        as Matcher;
+
+/// Where [item] lies in [box], in [box]'s own coordinates.
+Rect rectIn(WidgetTester tester, Finder box, Finder item) =>
+    tester.getRect(item).shift(-tester.getTopLeft(box));
+
 void main() {
   for (final brightness in Brightness.values) {
     testWidgets('every kind of button is ringed while focused, '
@@ -210,7 +236,6 @@ void main() {
 
   for (final (name, location, width, bar, first, second) in [
     ("a phone's bar", '/', 360.0, NavigationBar, 'Home', 'Properties'),
-    ("Settings' tabs", '/settings', 1300.0, TabBar, 'Settings', 'Data'),
   ]) {
     testPage('$name is ringed where the focus is', (tester) async {
       final db = AppDatabase(NativeDatabase.memory());
@@ -302,7 +327,50 @@ void main() {
     expect(unfocused['filter']!.color, theme.colorScheme.outlineVariant);
   });
 
-  testWidgets("a segmented button's segment is ringed while focused", (
+  testPage("Settings' tabs are ringed at their edge", (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    await pumpRouted(
+      tester,
+      repository: LivestockRepository(db),
+      location: '/settings',
+      width: 1300,
+    );
+    final primary = buildTheme(Brightness.light).colorScheme.primary;
+    final bar = find.byType(TabBar);
+    Finder inBar(String label) =>
+        find.descendant(of: bar, matching: find.text(label));
+    Rect tab(String label) => rectIn(
+      tester,
+      bar,
+      find.ancestor(of: inBar(label), matching: find.byType(InkWell)).first,
+    );
+    Matcher ringed(String label) => ringAround(
+      primary,
+      // Near its edge, well clear of the label.
+      tab(label).centerLeft + const Offset(8, 0),
+      within: tab(label),
+    );
+
+    final box = tester.renderObject(bar);
+    for (var i = 0; i < 40; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      if (FocusManager.instance.primaryFocus?.rect ==
+          tab('Settings').shift(tester.getTopLeft(bar))) {
+        break;
+      }
+    }
+    expect(box, ringed('Settings'));
+    expect(box, isNot(ringed('Data')));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(box, isNot(ringed('Settings')));
+    expect(box, ringed('Data'));
+  });
+
+  testWidgets("a segmented button's segment is ringed at its edge", (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -314,11 +382,7 @@ void main() {
               for (final (i, label) in ['One', 'Two'].indexed)
                 ButtonSegment(
                   value: i,
-                  label: Ringed(
-                    fromAbove: true,
-                    shape: Ringed.link,
-                    child: Text(label),
-                  ),
+                  label: Ringed(fromAbove: true, child: Text(label)),
                 ),
             ],
             selected: const {0},
@@ -327,16 +391,29 @@ void main() {
         ),
       ),
     );
-    BorderSide ring(String label) => ringOf(tester, find.text(label));
+    final primary = buildTheme(Brightness.light).colorScheme.primary;
+    final bar = find.byType(SegmentedButton<int>);
+    final box = tester.renderObject(bar);
+    Rect segment(String label) => rectIn(
+      tester,
+      bar,
+      find.ancestor(of: find.text(label), matching: find.byType(TextButton)),
+    );
+    // Near the segment's left edge, well clear of its label, and within it.
+    Matcher ringed(String label) => ringAround(
+      primary,
+      segment(label).centerLeft + const Offset(10, 0),
+      within: segment(label),
+    );
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    expect(ring('One').width, 2);
-    expect(ring('Two').style, BorderStyle.none);
+    expect(box, ringed('One'));
+    expect(box, isNot(ringed('Two')));
 
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    expect(ring('One').style, BorderStyle.none);
-    expect(ring('Two').width, 2);
+    expect(box, isNot(ringed('One')));
+    expect(box, ringed('Two'));
   });
 }
