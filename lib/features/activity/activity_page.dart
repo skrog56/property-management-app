@@ -7,6 +7,7 @@ import '../../data/repository_scope.dart';
 import '../../data/tables.dart';
 import '../../data/tag_numbers.dart';
 import '../../shell/action_button.dart';
+import '../../shell/focus_ring.dart';
 import '../../shell/tier_route.dart';
 import '../properties/paddock_page.dart';
 import '../properties/paths.dart';
@@ -417,14 +418,17 @@ class _InlineLink extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Semantics(
       link: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Text(
-          text,
-          style: TextStyle(
-            color: colors.primary,
-            decoration: TextDecoration.underline,
-            decorationColor: colors.primary,
+      child: Ringed(
+        shape: Ringed.link,
+        child: InkWell(
+          onTap: onTap,
+          child: Text(
+            text,
+            style: TextStyle(
+              color: colors.primary,
+              decoration: TextDecoration.underline,
+              decorationColor: colors.primary,
+            ),
           ),
         ),
       ),

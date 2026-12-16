@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:property_management_app/data/app_database.dart';
 import 'package:property_management_app/data/livestock_repository.dart';
@@ -234,6 +235,40 @@ void main() {
     await tap(tester, find.byTooltip('Clear From'));
     expect(find.text('From is after To'), findsNothing);
     expect(exportEnabled(tester), isTrue);
+  });
+
+  testPage('a date field shows the focus as a text field does', (tester) async {
+    await open(tester);
+    await typeDate(tester, 'From', '01/06/2024');
+    bool focused(String field) => tester
+        .widget<InputDecorator>(
+          find
+              .ancestor(
+                of: find.text(field),
+                matching: find.byType(InputDecorator),
+              )
+              .first,
+        )
+        .isFocused;
+
+    expect(focused('From'), isFalse);
+    for (var i = 0; i < 60 && !focused('From'); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(focused('From'), isTrue);
+    expect(focused('To'), isFalse);
+
+    // Onto its clear button, which rings itself.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<Tooltip>()
+          ?.message,
+      'Clear From',
+    );
+    expect(focused('From'), isFalse);
   });
 
   testPage('a JSON backup is the whole farm, so asks nothing more', (

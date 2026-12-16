@@ -579,10 +579,12 @@ class _DateField extends StatelessWidget {
   final VoidCallback onClear;
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
+  Widget build(BuildContext context) => OwnFocus(
+    // Focused as a text field is, rather than ringed.
+    builder: (context, focused) => InkWell(
       onTap: onTap,
       child: InputDecorator(
+        isFocused: focused,
         isEmpty: day == null,
         decoration: InputDecoration(
           labelText: label,
@@ -599,6 +601,6 @@ class _DateField extends StatelessWidget {
         ),
         child: Text(day == null ? '' : shortDate(day!)),
       ),
-    );
-  }
+    ),
+  );
 }

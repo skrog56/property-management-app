@@ -260,17 +260,20 @@ class _Details extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (subtitle case final subtitle?)
-                    InkWell(
-                      onTap: onSubtitle,
-                      child: Text(
-                        subtitle,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: onSubtitle == null
-                              ? colors.onSurfaceVariant
-                              : colors.primary,
+                    Ringed(
+                      shape: Ringed.link,
+                      child: InkWell(
+                        onTap: onSubtitle,
+                        child: Text(
+                          subtitle,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: onSubtitle == null
+                                ? colors.onSurfaceVariant
+                                : colors.primary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                 ],

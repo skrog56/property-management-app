@@ -24,8 +24,13 @@ and rings only when the primary focus is directly beneath it, which the
 row's own node is and a button in it isn't. It hears every change of
 focus to know, which costs a comparison a row.
 
-Inline links, as on Activity and in the map's details, and the export's
-date fields still have Material's highlight.
+Then the rest. Inline links, on Activity and in the map's details, are
+ringed outside their letters with `Ringed.link`, and so is Home's map
+preview. The export's date fields look like text fields, so they show the
+focus as one does, with the focused border, rather than a ring.
+`OwnFocus`, split out of `Ringed`, says whether the focus is the field's
+own; its clear button rings itself. Only the bar along a phone's foot,
+Material's own, keeps its highlight.
 
 ## 2026-12-16 — Focus rings across the app
 

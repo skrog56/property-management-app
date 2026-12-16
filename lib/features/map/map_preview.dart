@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
 import '../../data/repository_scope.dart';
+import '../../shell/focus_ring.dart';
 import 'colour_by.dart';
 import 'farm_map.dart';
 import 'map_palette.dart';
@@ -97,7 +98,7 @@ class MapPreview extends StatelessWidget {
                 label: 'Open the map',
                 child: Material(
                   type: MaterialType.transparency,
-                  child: InkWell(onTap: onOpen),
+                  child: Ringed(child: InkWell(onTap: onOpen)),
                 ),
               ),
             ),

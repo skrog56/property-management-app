@@ -186,4 +186,25 @@ void main() {
     }
     expect(ringOf(tester, card).width, 2);
   });
+
+  testWidgets('a link is ringed outside its letters', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: Scaffold(
+          body: Ringed(
+            shape: Ringed.link,
+            child: InkWell(onTap: () {}, child: const Text('Open')),
+          ),
+        ),
+      ),
+    );
+    expect(ringOf(tester, find.text('Open')).style, BorderStyle.none);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final ring = ringOf(tester, find.text('Open'));
+    expect(ring.width, 2);
+    expect(ring.strokeAlign, BorderSide.strokeAlignOutside);
+  });
 }
