@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:property_management_app/app/theme.dart';
 import 'package:property_management_app/app/locale.dart';
 import 'package:property_management_app/app/router.dart';
 import 'package:property_management_app/data/app_database.dart';
@@ -34,6 +35,7 @@ Future<void> pumpPage(
   // The scope sits above the navigator, as it does in the real app, so pages
   // pushed by a drill-down can still reach it.
   final app = MaterialApp(
+    theme: buildTheme(Brightness.light),
     locale: appLocale,
     supportedLocales: const [appLocale],
     localizationsDelegates: appLocalizations,
@@ -77,6 +79,7 @@ Future<GoRouter> pumpRouted(
     RepositoryScope(
       repository: repository,
       child: MaterialApp.router(
+        theme: buildTheme(Brightness.light),
         routerConfig: router,
         locale: appLocale,
         supportedLocales: const [appLocale],

@@ -45,10 +45,7 @@ void main() {
 
     _expectCircle(tester);
     expect(find.bySemanticsLabel('Record movement'), findsOneWidget);
-    expect(
-      tester.widget<RawMaterialButton>(find.byType(RawMaterialButton)).shape,
-      isA<StadiumBorder>(),
-    );
+    expect(_drawnShape(tester), isA<StadiumBorder>());
   });
 
   testWidgets('hovering the circle opens it into the pill', (tester) async {
@@ -118,9 +115,18 @@ void main() {
     await _pump(tester, 700);
 
     _expectPill(tester);
-    expect(
-      tester.widget<RawMaterialButton>(find.byType(RawMaterialButton)).shape,
-      isA<StadiumBorder>(),
-    );
+    expect(_drawnShape(tester), isA<StadiumBorder>());
   });
 }
+
+/// The shape the button draws, as its state resolves it.
+ShapeBorder? _drawnShape(WidgetTester tester) => tester
+    .widget<Material>(
+      find
+          .descendant(
+            of: find.byType(RawMaterialButton),
+            matching: find.byType(Material),
+          )
+          .first,
+    )
+    .shape;

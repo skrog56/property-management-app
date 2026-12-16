@@ -7,6 +7,18 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-16 — Focus rings across the app
+
+The ring the map's buttons got is now the theme's, for every icon, text,
+filled, elevated and floating button, so the map's own `IconButtonTheme`
+and the credit's rings went. An outlined button keeps Material's outline,
+its focused one widened to the same 2 px. The floating button's shape
+resolves per state to carry the ring, so `action_button_test` reads the
+shape it draws rather than the one it was given.
+
+The test helpers now build with `buildTheme`, as the app does, so a test
+sees the buttons as a user does. Nothing else needed changing for it.
+
 ## 2026-12-16 — Rings on the map's buttons
 
 Material's focus highlight on an icon button is a faint wash, which on the

@@ -15,7 +15,6 @@ import '../../data/livestock_repository.dart';
 import '../../data/repository_scope.dart';
 import '../../shell/breakpoints.dart';
 import '../../shell/figure.dart';
-import '../../shell/focus_ring.dart';
 import '../../shell/form_dialog.dart';
 import '../../shell/full_screen/full_screen.dart';
 import '../../shell/search_picker.dart';
@@ -2339,53 +2338,44 @@ class _MapControls extends StatelessWidget {
         ),
     ];
 
-    // Material's own focus highlight hardly shows on these.
-    return IconButtonTheme(
-      data: IconButtonThemeData(
-        style: ButtonStyle(side: focusRing(Theme.of(context).colorScheme)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (room.isNotEmpty) ...[group(room), const SizedBox(height: 12)],
-          group([
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (room.isNotEmpty) ...[group(room), const SizedBox(height: 12)],
+        group([
+          IconButton(
+            tooltip: 'Zoom in',
+            icon: const Icon(Icons.add),
+            onPressed: onZoomIn,
+          ),
+          IconButton(
+            tooltip: 'Zoom out',
+            icon: const Icon(Icons.remove),
+            onPressed: onZoomOut,
+          ),
+          IconButton(
+            tooltip: 'Show everything drawn',
+            icon: const Icon(Icons.fit_screen_outlined),
+            onPressed: onFitEverything,
+          ),
+          if (onLocate != null)
             IconButton(
-              tooltip: 'Zoom in',
-              icon: const Icon(Icons.add),
-              onPressed: onZoomIn,
-            ),
-            IconButton(
-              tooltip: 'Zoom out',
-              icon: const Icon(Icons.remove),
-              onPressed: onZoomOut,
-            ),
-            IconButton(
-              tooltip: 'Show everything drawn',
-              icon: const Icon(Icons.fit_screen_outlined),
-              onPressed: onFitEverything,
-            ),
-            if (onLocate != null)
-              IconButton(
-                tooltip: 'My location',
-                icon: Icon(
-                  located ? Icons.my_location : Icons.location_searching,
-                ),
-                onPressed: onLocate,
+              tooltip: 'My location',
+              icon: Icon(
+                located ? Icons.my_location : Icons.location_searching,
               ),
-            layers,
-            IconButton(
-              tooltip: measuring ? 'Stop measuring' : 'Measure',
-              isSelected: measuring,
-              icon: const Icon(Icons.straighten),
-              onPressed: onMeasure,
+              onPressed: onLocate,
             ),
-          ]),
-          if (actions.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            group(actions),
-          ],
-        ],
-      ),
+          layers,
+          IconButton(
+            tooltip: measuring ? 'Stop measuring' : 'Measure',
+            isSelected: measuring,
+            icon: const Icon(Icons.straighten),
+            onPressed: onMeasure,
+          ),
+        ]),
+        if (actions.isNotEmpty) ...[const SizedBox(height: 12), group(actions)],
+      ],
     );
   }
 }

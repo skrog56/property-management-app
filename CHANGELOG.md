@@ -55,8 +55,7 @@ same commit — a deliberate act, never a side effect of another change.
     pinch takes over at once. Quick presses of zoom add up.
   - **From the keyboard**, the arrow keys move the map a step, a little
     with Shift, and + and − zoom, while the map has the focus, which a ring
-    around it shows once a key is pressed. Its buttons show a ring too
-    while they have the focus.
+    around it shows once a key is pressed.
   - **Choosing from the keyboard.** Once a key is pressed, a crosshair
     sits in the middle of the map, and the card a mouse sees on hover shows
     what is under it, with *Press Space to choose*. Space or Enter chooses
@@ -431,6 +430,9 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Changed
 
+- **Every button shows a ring while it has the focus**, so Tab can be
+  followed through the app: Material's own highlight was a faint wash
+  that was hard to find, above all over the map.
 - **Areas group their thousands**, as `369,900.3 ha`, wherever they are
   shown, and an area can be typed the same way. So does every head count
   on the map: its legend, labels, details and hover card, and the place
