@@ -563,6 +563,11 @@ same commit — a deliberate act, never a side effect of another change.
 
 ### Fixed
 
+- **A tag typed without Enter is recorded with the rest.** Add tags and the
+  movement form held back a typed tag until Enter added it, showing *Finish
+  the typed tag* in red, even for an Other ID, which any number is. A whole
+  number now counts as typed and is recorded with the form. Only a part of
+  an NLIS number still holds the form back, and no longer in red.
 - **Tab goes round the window a part at a time**: the rail, the page's bar,
   then the page, or on a phone the bar, the page and the bottom bar. It
   took the page by where things sat on screen, so on Home it went back and

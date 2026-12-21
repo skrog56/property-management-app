@@ -608,6 +608,27 @@ void main() {
       expect(find.text('Finish the typed tag'), findsOneWidget);
     });
 
+    testPage('a whole number typed without Enter is recorded', (
+      tester,
+    ) async {
+      await openForm(tester);
+      await tester.tap(find.byTooltip('Intake'));
+      await drain(tester);
+      await pick(tester, 'Class', 'Calves (Beef) · under 6 months');
+      await pick(tester, 'Into', 'North Ridge');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Tags to add (optional)'),
+        '999000000000001',
+      );
+      await drain(tester);
+
+      expect(find.textContaining('blank means 1, one per tag'), findsOneWidget);
+      await tester.tap(record());
+      await settle(tester);
+
+      expect(await tagsIn(north), [a]);
+    });
+
     testPage('fits a narrow phone with chips to choose from', (tester) async {
       await repo.record(
         kind: MovementKind.intake,

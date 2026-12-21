@@ -703,5 +703,51 @@ void main() {
       expect(find.text('2 tagged'), findsOneWidget);
       expect(findRichText('1 head · tagged in North Ridge'), findsOneWidget);
     });
+
+    testPage('Add tags records an Other ID typed without Enter', (
+      tester,
+    ) async {
+      await repo.settings.setTagScheme(TagScheme.other);
+      await pumpRouted(tester, repository: repo, location: await tagged());
+
+      await tester.tap(
+        find.byTooltip('Actions for Calves (Beef) · under 6 months'),
+      );
+      await settle(tester);
+      await tester.tap(find.text('Add tags'));
+      await settle(tester);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Tags'), '32');
+      await drain(tester);
+      expect(find.text('Finish the typed tag'), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, 'Record 1 tag'));
+      await settle(tester);
+
+      expect(find.text('2 tagged'), findsOneWidget);
+    });
+
+    testPage('Add tags waits for a whole NLIS number, without red', (
+      tester,
+    ) async {
+      await pumpRouted(tester, repository: repo, location: await tagged());
+
+      await tester.tap(
+        find.byTooltip('Actions for Calves (Beef) · under 6 months'),
+      );
+      await settle(tester);
+      await tester.tap(find.text('Add tags'));
+      await settle(tester);
+
+      await tester.enterText(find.widgetWithText(TextField, 'Tags'), '982');
+      await drain(tester);
+      expect(find.text('Finish the typed tag'), findsOneWidget);
+      final decorator = tester.widget<InputDecorator>(
+        find.ancestor(
+          of: find.text('Tags'),
+          matching: find.byType(InputDecorator),
+        ),
+      );
+      expect(decorator.decoration.error, isNull);
+    });
   });
 }

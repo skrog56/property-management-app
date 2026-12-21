@@ -62,15 +62,15 @@ class _AddTagsDialogState extends State<_AddTagsDialog> {
 
   /// [wrong] when the tags entered are at fault, not merely missing.
   ({String reason, bool wrong})? get _blocker {
-    if (_tags.draft.trim().isNotEmpty) {
-      return (reason: 'Finish the typed tag', wrong: true);
+    if (_tags.draftUnfinished) {
+      return (reason: 'Finish the typed tag', wrong: false);
     }
-    if (_tags.chosen.isEmpty) return (reason: 'Enter a tag', wrong: false);
+    if (_tags.count == 0) return (reason: 'Enter a tag', wrong: false);
     if (_tags.pending) return (reason: 'Checking tags…', wrong: false);
     if (_tags.hasElsewhere) {
       return (reason: 'Remove tags recorded elsewhere', wrong: true);
     }
-    if (_tags.chosen.length > _untagged) {
+    if (_tags.count > _untagged) {
       return (reason: 'Only $_untagged untagged head here', wrong: true);
     }
     return null;
@@ -78,6 +78,13 @@ class _AddTagsDialogState extends State<_AddTagsDialog> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
+    // What is typed is recorded too, once it is checked as Enter checks it.
+    await _tags.commitDraft();
+    if (!mounted) return;
+    if (_blocker != null) {
+      setState(() => _saving = false);
+      return;
+    }
     try {
       await widget.repository.applyTags(
         paddockId: widget.paddock.id,
@@ -96,7 +103,7 @@ class _AddTagsDialogState extends State<_AddTagsDialog> {
   @override
   Widget build(BuildContext context) {
     final mob = widget.mob;
-    final count = _tags.chosen.length;
+    final count = _tags.count;
     final blocker = _blocker;
 
     return FormDialog(

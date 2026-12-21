@@ -454,14 +454,14 @@ class _MovementDialogState extends State<_MovementDialog> {
   /// Left blank, the head is one per tag.
   int? get _headValue =>
       int.tryParse(_head.text.trim()) ??
-      (_tags.chosen.isEmpty ? null : _tags.chosen.length);
+      (_tags.count == 0 ? null : _tags.count);
 
   String? get _headHelper {
     final parts = [
       if (_kind.takesFrom && _fromClassId != null) '$_available available',
       if (_kind.takesFrom && _tags.mob.isNotEmpty) '${_tags.mob.length} tagged',
-      if (_head.text.trim().isEmpty && _tags.chosen.isNotEmpty)
-        'blank means ${_tags.chosen.length}, one per tag',
+      if (_head.text.trim().isEmpty && _tags.count > 0)
+        'blank means ${_tags.count}, one per tag',
     ];
     return parts.isEmpty ? null : parts.join(' · ');
   }
@@ -491,14 +491,12 @@ class _MovementDialogState extends State<_MovementDialog> {
     if (_kind == MovementKind.age && _fromClassId == _toClassId) {
       return _blocked('Pick a different class to age into', {_Field.toClass});
     }
-    if (_tags.draft.trim().isNotEmpty) {
-      return _blocked('Finish the typed tag', {_Field.tags});
-    }
+    if (_tags.draftUnfinished) return _blocked('Finish the typed tag');
     if (_tags.pending) return _blocked('Checking tags…');
     if (_tags.hasElsewhere) {
       return _blocked('Remove tags recorded elsewhere', {_Field.tags});
     }
-    if (_tags.chosen.length > head) {
+    if (_tags.count > head) {
       return _blocked('More tags than head', {_Field.head, _Field.tags});
     }
     if (_kind.takesFrom) {
@@ -519,6 +517,13 @@ class _MovementDialogState extends State<_MovementDialog> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
+    // What is typed is recorded too, once it is checked as Enter checks it.
+    await _tags.commitDraft();
+    if (!mounted) return;
+    if (_blocker != null) {
+      setState(() => _saving = false);
+      return;
+    }
     try {
       await widget.repository.record(
         kind: _kind,

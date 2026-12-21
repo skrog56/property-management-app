@@ -25,6 +25,18 @@ class TagSelection extends ChangeNotifier {
 
   List<TagNumber> get chosen => List.unmodifiable(_chosen);
 
+  /// How a typed number is read: an NLIS number must be whole, any other ID
+  /// is taken as it stands.
+  late TagScheme _scheme = repository.settings.tagScheme;
+
+  TagScheme get scheme => _scheme;
+
+  set scheme(TagScheme scheme) {
+    if (scheme == _scheme) return;
+    _scheme = scheme;
+    _notify();
+  }
+
   /// Typed but not yet added, which a form should not silently drop.
   String get draft => _draft;
 
@@ -32,6 +44,35 @@ class TagSelection extends ChangeNotifier {
     if (text == _draft) return;
     _draft = text;
     _notify();
+  }
+
+  /// The draft as tags not already chosen, or null while some of it isn't a
+  /// whole number of [scheme].
+  List<TagNumber>? get _drafted {
+    final numbers = <TagNumber>[];
+    for (final part in splitTagInput(_draft)) {
+      final number = TagNumber.tryParse(_scheme, part);
+      if (number == null) return null;
+      if (!_chosen.contains(number) && !numbers.contains(number)) {
+        numbers.add(number);
+      }
+    }
+    return numbers;
+  }
+
+  /// Typed, and not yet a tag a form could record.
+  bool get draftUnfinished => _drafted == null;
+
+  /// The tags chosen, and those typed but not yet added.
+  int get count => _chosen.length + (_drafted?.length ?? 0);
+
+  /// Adds the typed tags, as Enter would, so a form records them too.
+  Future<void> commitDraft() async {
+    final drafted = _drafted;
+    if (drafted == null || _draft.isEmpty) return;
+    _draft = '';
+    _notify();
+    await Future.wait(drafted.map(add));
   }
 
   /// The tags standing in the source mob, which can be carried.
@@ -139,20 +180,33 @@ class TagField extends StatefulWidget {
 class _TagFieldState extends State<TagField> {
   final _input = TextEditingController();
 
-  late TagScheme _scheme = widget.selection.repository.settings.tagScheme;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    widget.selection.addListener(_followDraft);
+  }
+
+  @override
   void dispose() {
+    widget.selection.removeListener(_followDraft);
     _input.dispose();
     super.dispose();
+  }
+
+  /// Empties the box when the form adds what was typed in it.
+  void _followDraft() {
+    if (widget.selection.draft.isEmpty && _input.text.isNotEmpty) {
+      _input.clear();
+    }
   }
 
   /// Bad numbers stay in the box to be corrected; good ones become chips.
   void _submit(String raw) {
     final rejected = <String>[];
     for (final part in splitTagInput(raw)) {
-      final number = TagNumber.tryParse(_scheme, part);
+      final number = TagNumber.tryParse(widget.selection.scheme, part);
       if (number == null) {
         rejected.add(part);
       } else {
@@ -188,11 +242,11 @@ class _TagFieldState extends State<TagField> {
                 error: _error == null && widget.wrong ? wrongField : null,
                 errorMaxLines: 3,
                 prefixIcon: _SchemeMenu(
-                  scheme: _scheme,
-                  onChanged: (scheme) => setState(() {
-                    _scheme = scheme;
-                    _error = null;
-                  }),
+                  scheme: selection.scheme,
+                  onChanged: (scheme) {
+                    selection.scheme = scheme;
+                    setState(() => _error = null);
+                  },
                 ),
               ),
               // Multi-line so that Enter, from a keyboard or a scanner, and
