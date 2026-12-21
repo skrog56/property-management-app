@@ -65,7 +65,14 @@ class _AddTagsDialogState extends State<_AddTagsDialog> {
     if (_tags.draftUnfinished) {
       return (reason: 'Finish the typed tag', wrong: false);
     }
-    if (_tags.count == 0) return (reason: 'Enter a tag', wrong: false);
+    if (_tags.count == 0) {
+      return (
+        reason: _note.text.trim().isEmpty
+            ? 'Enter a tag'
+            : 'Tag numbers go in Tags, not the note',
+        wrong: false,
+      );
+    }
     if (_tags.pending) return (reason: 'Checking tags…', wrong: false);
     if (_tags.hasElsewhere) {
       return (reason: 'Remove tags recorded elsewhere', wrong: true);
@@ -122,11 +129,13 @@ class _AddTagsDialogState extends State<_AddTagsDialog> {
         TagField(
           selection: _tags,
           label: 'Tags',
+          autofocus: true,
           wrong: blocker?.wrong ?? false,
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _note,
+          onChanged: (_) => setState(() {}),
           decoration: const InputDecoration(labelText: 'Note (optional)'),
         ),
       ],

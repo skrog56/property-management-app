@@ -164,10 +164,12 @@ class TagField extends StatefulWidget {
     required this.selection,
     this.label = 'Tags (optional)',
     this.wrong = false,
+    this.autofocus = false,
   });
 
   final TagSelection selection;
   final String label;
+  final bool autofocus;
 
   /// Set when the form finds the tags wrong, as against a number the field
   /// itself rejects.
@@ -235,9 +237,14 @@ class _TagFieldState extends State<TagField> {
           children: [
             TextField(
               controller: _input,
+              autofocus: widget.autofocus,
               decoration: InputDecoration(
                 labelText: widget.label,
-                hintText: 'Type or scan, then Enter',
+                // Floated, so the hint shows and the box reads as one to
+                // type in, not as the tag type's menu beside it.
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+                hintText: 'Type or scan a number',
+                helperText: 'For several, press Enter after each',
                 errorText: _error,
                 error: _error == null && widget.wrong ? wrongField : null,
                 errorMaxLines: 3,

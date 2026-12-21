@@ -726,6 +726,35 @@ void main() {
       expect(find.text('2 tagged'), findsOneWidget);
     });
 
+    testPage('Add tags starts in Tags, and points a number in the note there', (
+      tester,
+    ) async {
+      await pumpRouted(tester, repository: repo, location: await tagged());
+
+      await tester.tap(
+        find.byTooltip('Actions for Calves (Beef) · under 6 months'),
+      );
+      await settle(tester);
+      await tester.tap(find.text('Add tags'));
+      await settle(tester);
+
+      final tags = tester.widget<EditableText>(
+        find.descendant(
+          of: find.widgetWithText(TextField, 'Tags'),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(tags.focusNode.hasFocus, isTrue);
+      expect(find.text('Type or scan a number'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Note (optional)'),
+        '32',
+      );
+      await drain(tester);
+      expect(find.text('Tag numbers go in Tags, not the note'), findsOneWidget);
+    });
+
     testPage('Add tags waits for a whole NLIS number, without red', (
       tester,
     ) async {

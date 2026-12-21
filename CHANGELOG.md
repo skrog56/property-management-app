@@ -568,6 +568,12 @@ same commit — a deliberate act, never a side effect of another change.
   the typed tag* in red, even for an Other ID, which any number is. A whole
   number now counts as typed and is recorded with the form. Only a part of
   an NLIS number still holds the form back, and no longer in red.
+- **The tag field reads as one to type in.** Its label sits on the border,
+  so *Type or scan a number* shows inside it beside the tag type, with *For
+  several, press Enter after each* beneath. It looked like the tag type's
+  menu, and a tag number went into the note instead. Add tags now opens
+  with the cursor in it, and says *Tag numbers go in Tags, not the note*
+  when only the note is filled in.
 - **Tab goes round the window a part at a time**: the rail, the page's bar,
   then the page, or on a phone the bar, the page and the bottom bar. It
   took the page by where things sat on screen, so on Home it went back and
