@@ -7,6 +7,46 @@ dead ends, surprises and open questions, so context survives between sessions.
 
 ---
 
+## 2026-12-21 — Typing a tag
+
+Two reports from tagging in the field, both on the Add tags dialog.
+
+**A typed Other ID was refused.** With the tag type set to Other ID,
+typing `32` left the form blocked by *Finish the typed tag*, in red. It
+looked like a format rule from NLIS that shouldn't apply to Other ID. In
+fact neither type checked the format: a number became a tag only once Enter
+or a comma turned it into a chip. Anything still in the box held the form
+back, so it couldn't be quietly dropped. That rule protected against a lost
+tag, but it asked for a step nobody had told the user about. Now
+`TagSelection` reads the box as it stands. If every part of it is a whole
+number of the chosen type, it counts towards the button's label and the
+head checks, and saving adds it the way Enter would. Only part of an NLIS
+number still holds the form back, and without red, since the first digits
+of a number are not a mistake. To read the box, the selection needs the tag
+type, so the type moved from the field's state into `TagSelection`.
+
+A typed number has not been looked up until it is added, so the form can't
+tell yet whether it is recorded in another paddock. Saving adds it first,
+then checks the blocker again, and stops if one appears. Looking a number
+up on every keystroke was the alternative, but it would query for every
+partial number.
+
+**A tag number went into the note.** Empty, the tag field showed
+*Other ID ▾* with its *Tags* label beside it, and read as the tag type's
+menu. The Note box under it was the only one that looked like it took
+text. The label now sits on the border, so a hint, *Type or scan a number*,
+shows inside the box, with *For several, press Enter after each* beneath.
+Add tags opens with the cursor in the field. If only the note is filled in,
+the blocker says *Tag numbers go in Tags, not the note*. The fit beside
+*Other ID* was checked by rendering both tag types at 400 wide with Roboto
+loaded.
+
+**Open.** The movement form's note gets no such pointer, because tags are
+optional on an intake and a note on its own is ordinary there. Nobody has
+yet watched someone use the new field.
+
+---
+
 ## 2026-12-16 — Re-auditing the keys
 
 With mob moves done, the session went back to its theme: the keyboard. A
